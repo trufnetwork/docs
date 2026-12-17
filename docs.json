@@ -40,8 +40,14 @@
   },
   "navbar": {
     "links": [
-      { "label": "Trufscan", "href": "https://trufscan.io" },
-      { "type": "github", "href": "https://github.com/trufnetwork" }
+      {
+        "label": "Trufscan",
+        "href": "https://trufscan.io"
+      },
+      {
+        "type": "github",
+        "href": "https://github.com/trufnetwork"
+      }
     ],
     "primary": {
       "type": "button",
@@ -56,7 +62,11 @@
         "groups": [
           {
             "group": "Start here",
-            "pages": ["index", "quickstart", "reference/glossary"]
+            "pages": [
+              "index",
+              "quickstart",
+              "reference/glossary"
+            ]
           },
           {
             "group": "Trading protocol",
@@ -79,21 +89,24 @@
           },
           {
             "group": "Agentic trading",
-            "pages": ["agentic-trading/overview", "agentic-trading/walkthrough"]
+            "pages": [
+              "agentic-trading/overview",
+              "agentic-trading/walkthrough"
+            ]
           },
           {
             "group": "Run a node",
-            "pages": ["node-operator-guide", "node-upgrade"]
+            "pages": [
+              "node-operator-guide",
+              "node-upgrade"
+            ]
           },
           {
             "group": "$TRUF token",
             "pages": [
               "token-governance/get-truf-token",
               "token-governance/tokenomics",
-              "token-governance/staking",
-              "token-governance/governance",
-              "token-governance/bridge",
-              "token-governance/truf-token-migration"
+              "token-governance/bridge"
             ]
           },
           {
@@ -118,8 +131,6 @@
             "group": "Community",
             "pages": [
               "faq",
-              "ecosystem/ecosystem-partners",
-              "grants-security/grant-overview",
               "media-kit"
             ]
           }
@@ -130,7 +141,10 @@
         "groups": [
           {
             "group": "Get started",
-            "pages": ["sdk/overview", "sdk/setup"]
+            "pages": [
+              "sdk/overview",
+              "sdk/setup"
+            ]
           },
           {
             "group": "Data streams",
@@ -143,15 +157,23 @@
           },
           {
             "group": "Attestations",
-            "pages": ["sdk/attestations"]
+            "pages": [
+              "sdk/attestations"
+            ]
           },
           {
             "group": "Prediction markets",
-            "pages": ["sdk/markets", "sdk/orders", "sdk/settlement"]
+            "pages": [
+              "sdk/markets",
+              "sdk/orders",
+              "sdk/settlement"
+            ]
           },
           {
             "group": "Funds",
-            "pages": ["sdk/bridging"]
+            "pages": [
+              "sdk/bridging"
+            ]
           }
         ]
       },
@@ -194,7 +216,15 @@
     ]
   },
   "contextual": {
-    "options": ["copy", "view", "chatgpt", "claude", "mcp", "cursor", "vscode"]
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude",
+      "mcp",
+      "cursor",
+      "vscode"
+    ]
   },
   "markdown": {
     "instructions": [
@@ -214,10 +244,141 @@
     }
   },
   "redirects": [
-    { "source": "/home", "destination": "/" },
-    { "source": "/introduction", "destination": "/" },
-    { "source": "/development", "destination": "/" },
-    { "source": "/essentials/:slug*", "destination": "/" },
-    { "source": "/api-reference/:slug*", "destination": "/api/overview" }
+    {
+      "source": "/home",
+      "destination": "/"
+    },
+    {
+      "source": "/introduction",
+      "destination": "/"
+    },
+    {
+      "source": "/development",
+      "destination": "/"
+    },
+    {
+      "source": "/essentials/:slug*",
+      "destination": "/"
+    },
+    {
+      "source": "/api-reference/:slug*",
+      "destination": "/api/overview"
+    },
+    {
+      "source": "/sdks",
+      "destination": "/sdk/overview"
+    },
+    {
+      "source": "/developer-guide",
+      "destination": "/sdk/publish-streams"
+    },
+    {
+      "source": "/writing-adapters",
+      "destination": "/sdk/publish-streams"
+    },
+    {
+      "source": "/ai-toolkit",
+      "destination": "/agentic-trading/overview"
+    },
+    {
+      "source": "/incentive-system",
+      "destination": "/rewards/overview"
+    },
+    {
+      "source": "/troubleshooting-channels",
+      "destination": "/reference/troubleshooting"
+    },
+    {
+      "source": "/grants-security/grant-overview",
+      "destination": "/"
+    },
+    {
+      "source": "/grants-security/data-consumer-guide",
+      "destination": "/sdk/read-streams"
+    },
+    {
+      "source": "/grants-security/data-provider-guide",
+      "destination": "/sdk/publish-streams"
+    },
+    {
+      "source": "/ecosystem/ecosystem-partners",
+      "destination": "/"
+    },
+    {
+      "source": "/ecosystem",
+      "destination": "/"
+    },
+    {
+      "source": "/token-governance/staking",
+      "destination": "/token-governance/get-truf-token"
+    },
+    {
+      "source": "/token-governance/governance",
+      "destination": "/token-governance/get-truf-token"
+    },
+    {
+      "source": "/token-governance/truf-token-migration",
+      "destination": "/token-governance/get-truf-token"
+    },
+    {
+      "source": "/token-governance",
+      "destination": "/token-governance/get-truf-token"
+    },
+    {
+      "source": "/grants-security",
+      "destination": "/grants-security/security-audits"
+    },
+    {
+      "source": "/changelog",
+      "destination": "/changelog/changelog"
+    },
+    {
+      "source": "/whitepaper",
+      "destination": "/white-papers/index"
+    },
+    {
+      "source": "/whitepaper/abstract",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/about-truf-network",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/authentication-authorization",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/billing",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/consensus-mechanism",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/consuming-data",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/data-types",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/docs",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/introduction-overview",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/references",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/tn-components",
+      "destination": "/white-papers/protocol"
+    }
   ]
 }
