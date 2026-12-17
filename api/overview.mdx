@@ -37,6 +37,89 @@ Routes are grouped into namespaces. A network offers some of them, and `GET /{ne
 
 A route in a namespace that is not live returns `409` with the code `namespace_unavailable`, even if you send no key.
 
+## Set up your machine
+
+Pick the language you want to use. You only need one of these. The cURL examples need nothing else on macOS. On Ubuntu, a fresh machine has none of them.
+
+<Tabs>
+  <Tab title="cURL">
+    <CodeGroup>
+
+    ```bash Ubuntu
+    sudo apt-get update && sudo apt-get install -y curl
+    ```
+
+    ```bash macOS
+    # curl ships with macOS. Check it:
+    curl --version
+    ```
+
+    </CodeGroup>
+  </Tab>
+  <Tab title="JavaScript">
+    You need Node 18 or later. Ubuntu 22.04 ships Node 12, so install Node 22 from NodeSource on every Ubuntu version.
+
+    <CodeGroup>
+
+    ```bash Ubuntu
+    sudo apt-get update && sudo apt-get install -y curl ca-certificates
+    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+    sudo apt-get install -y nodejs
+    node --version
+    ```
+
+    ```bash macOS
+    # Install Homebrew first from https://brew.sh if brew is missing.
+    brew install node
+    node --version
+    ```
+
+    </CodeGroup>
+
+    Save each program in a file that ends in `.mjs`, then run it with `node first-call.mjs`.
+  </Tab>
+  <Tab title="Python">
+    <CodeGroup>
+
+    ```bash Ubuntu
+    sudo apt-get update && sudo apt-get install -y python3 python3-venv
+    python3 -m venv .venv
+    . .venv/bin/activate
+    pip install requests
+    ```
+
+    ```bash macOS
+    # Install Homebrew first from https://brew.sh if brew is missing.
+    brew install python
+    python3 -m venv .venv
+    . .venv/bin/activate
+    pip install requests
+    ```
+
+    </CodeGroup>
+
+    Ubuntu 24.04 and recent macOS refuse a plain `pip install` outside a virtual environment, which is why the commands create `.venv`. Run each program with `python3 first-call.py` while the environment is active. Open a new terminal and you activate it again with `. .venv/bin/activate`.
+  </Tab>
+  <Tab title="Go">
+    <CodeGroup>
+
+    ```bash Ubuntu
+    sudo apt-get update && sudo apt-get install -y golang-go
+    go version
+    ```
+
+    ```bash macOS
+    # Install Homebrew first from https://brew.sh if brew is missing.
+    brew install go
+    go version
+    ```
+
+    </CodeGroup>
+
+    Save each program as `main.go` in its own empty folder, then run it with `go run main.go`.
+  </Tab>
+</Tabs>
+
 ## Make your first call
 
 `health` needs no key. This program reads the status of the mainnet node. Change `network` to `testnet` for the test network.
@@ -109,7 +192,7 @@ func main() {
 
 </CodeGroup>
 
-The program prints the `data` field of the response:
+The cURL command prints the whole response. The JavaScript, Python and Go programs print its `data` field, like this:
 
 ```json
 {
@@ -117,19 +200,19 @@ The program prints the `data` field of the response:
   "chain_id": "tn-v2.1",
   "healthy": true,
   "syncing": false,
-  "block_height": 3388177,
-  "block_time_ms": 1797483130501,
-  "block_age_ms": 10948
+  "block_height": 3388364,
+  "block_time_ms": 1797485965345,
+  "block_age_ms": 4608
 }
 ```
 
 The examples in this guide share a few conventions:
 
-- JavaScript needs Node 18 or later. Save the file with the `.mjs` extension.
-- Python uses [requests](https://pypi.org/project/requests/). Install it with `pip install requests`.
+- JavaScript needs Node 18 or later and a file that ends in `.mjs`.
+- Python uses [requests](https://pypi.org/project/requests/), which the setup above installs.
 - Go uses only the standard library.
-- Programs read your key from the `TRUFSCAN_API_KEY` environment variable. Set it in your shell and never put a key in source code.
-- Tabs titled SDK use the [sdk-js](https://github.com/trufnetwork/sdk-js) v1 client, which you install with `npm install @trufnetwork/sdk-js`.
+- Programs that need a key read it from the `TRUFSCAN_API_KEY` environment variable. Set it in your shell and never put a key in source code. The key is in private beta, so you can read the examples that use one but cannot run them without an invitation.
+- Tabs titled SDK use the [sdk-js](https://github.com/trufnetwork/sdk-js) v1 client. Install it with `npm install @trufnetwork/sdk-js` in the folder that holds your `.mjs` file, after the JavaScript setup above.
 
 ## Next steps
 

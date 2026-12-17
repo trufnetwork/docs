@@ -21,12 +21,58 @@ The repository's runbook targets mainnet and uses real money. Start with an amou
 
 You need:
 
-- A computer you can leave running for several hours, with about 30 GB of free disk. The repository's scripts are written for Linux.
-- [Git](https://git-scm.com), [Docker](https://docs.docker.com/get-docker/), [Go](https://go.dev/dl/) and the [GitHub CLI](https://cli.github.com) (`gh`).
+- A computer you can leave running for several hours, with 4 vCPU, 8 GB of memory and at least 100 GB of free SSD disk. See the [hardware guidance](/node-operator-guide#hardware). The repository's scripts are written for Linux.
+- [Git](https://git-scm.com), [Docker](https://docs.docker.com/get-docker/), [Go](https://go.dev/dl/) and the [GitHub CLI](https://cli.github.com) (`gh`). The next section installs them.
 - An admin password (`sudo`), to install the Postgres 16 client.
 - A coding agent that can read files, run commands and keep working for hours. Only [Claude Code](https://claude.com/claude-code) has been verified end to end.
 - An owner account at [truf.network/account](https://truf.network/account). You sign in with Google, Apple, X or an email address. A wallet is created for you.
 - A few dollars of USDC on Ethereum, plus a little ETH for the gas fee. Or USDC already in your TRUF.NETWORK account.
+
+## Install the tools
+
+Skip any tool you already have. The Go version matters: the helper needs Go 1.25 or later, and the Ubuntu package is older. These commands install the current Go release.
+
+<CodeGroup>
+
+```bash Ubuntu
+sudo apt-get update && sudo apt-get install -y git curl ca-certificates python3 iproute2 lsof bc
+
+# GitHub CLI, from GitHub's own package repository
+sudo mkdir -p -m 755 /etc/apt/keyrings
+curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+  | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
+sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+  | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+sudo apt-get update && sudo apt-get install -y gh
+
+# Go, the current release
+GO_VERSION=$(curl -fsSL 'https://go.dev/VERSION?m=text' | sed -n 1p)
+curl -fsSL "https://go.dev/dl/${GO_VERSION}.linux-$(dpkg --print-architecture).tar.gz" -o /tmp/go.tgz
+sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf /tmp/go.tgz
+echo 'export PATH="$PATH:/usr/local/go/bin:$HOME/.local/bin"' >> ~/.profile
+export PATH="$PATH:/usr/local/go/bin:$HOME/.local/bin"
+
+# Docker
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker "$USER"
+```
+
+```bash macOS
+# Install Homebrew first from https://brew.sh if brew is missing.
+brew install git go gh python3
+brew install --cask docker
+```
+
+</CodeGroup>
+
+On Ubuntu, log out and back in after the Docker step so your user can run `docker` without `sudo`. On macOS, open Docker Desktop once so it starts. Check the tools:
+
+```bash
+git --version && go version && gh --version && docker --version
+```
+
+`go version` must report 1.25 or later. The repository's runbook also calls `gh`, so run `gh auth login` once in your own terminal and follow its prompts. The helper builds on macOS, but the node scripts later in this walkthrough are written for Linux.
 
 <Steps>
   <Step title="Clone the repository">
@@ -71,14 +117,16 @@ You need:
   </Step>
 
   <Step title="Install the node and the Postgres 16 client">
-    The node, `kwild`, comes from a [release](https://github.com/trufnetwork/node/releases). Resolve the newest one instead of copying a version number.
+    The node, `kwild`, comes from a [release](https://github.com/trufnetwork/node/releases). Resolve the newest one instead of copying a version number. The [node quickstart](/node/quickstart) covers the same install in more depth, but the steps here are complete on their own.
 
     ```bash
-    V=$(gh release list --repo trufnetwork/node --limit 1 --json tagName --jq '.[0].tagName')
+    export PATH="$HOME/.local/bin:$PATH"
+    V=$(curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
     echo "installing $V"
-    gh release download "$V" --repo trufnetwork/node \
-      --pattern "tn_${V#v}_linux_amd64.tar.gz" --dir dist
-    tar -xzf "dist/tn_${V#v}_linux_amd64.tar.gz" -C dist
+    ARCH=$(dpkg --print-architecture)
+    curl -fsSL --create-dirs -o "dist/tn_${V#v}_linux_${ARCH}.tar.gz" \
+      "https://github.com/trufnetwork/node/releases/download/$V/tn_${V#v}_linux_${ARCH}.tar.gz"
+    tar -xzf "dist/tn_${V#v}_linux_${ARCH}.tar.gz" -C dist
     install -D dist/kwild ~/.local/bin/kwild
     kwild version
     ```
@@ -135,9 +183,9 @@ You need:
     kwild setup init \
       --genesis "$TN_OPERATOR/configs/network/v2/genesis.json" \
       --root "$TN_HOME/tn-node" \
-      --p2p.bootnodes "4e0b5c952be7f26698dc1898ff3696ac30e990f25891aeaf88b0285eab4663e1#ed25519@node-1.mainnet.truf.network:26656,0c830b69790eaa09315826403c2008edc65b5c7132be9d4b7b4da825c2a166ae#ed25519@node-2.mainnet.truf.network:26656" \
+      --p2p.bootnodes "1fb91e9aa09d0e4467e1c42883a7ea7e89aaf8dfe3ccec1990096e058907f7e9#ed25519@node-1.mainnet.truf.network:26656,66a720f322c30018bebc0ee4efa013a8e5982ea75cea27453eaad5cc8bfc5435#ed25519@node-2.mainnet.truf.network:26656" \
       --state-sync.enable \
-      --state-sync.trusted-providers "4e0b5c952be7f26698dc1898ff3696ac30e990f25891aeaf88b0285eab4663e1#ed25519@node-1.mainnet.truf.network:26656"
+      --state-sync.trusted-providers "1fb91e9aa09d0e4467e1c42883a7ea7e89aaf8dfe3ccec1990096e058907f7e9#ed25519@node-1.mainnet.truf.network:26656"
 
     grep chain_id "$TN_HOME/tn-node/genesis.json"
     ```
