@@ -97,6 +97,7 @@
           {
             "group": "Run a node",
             "pages": [
+              "node/quickstart",
               "node-operator-guide",
               "node-upgrade"
             ]

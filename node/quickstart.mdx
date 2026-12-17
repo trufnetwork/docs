@@ -1,0 +1,454 @@
+---
+title: "Node quickstart"
+description: "Install a TRUF.NETWORK node on Ubuntu or macOS, on mainnet or testnet, let it sync, and point the SDKs at it."
+---
+
+The SDKs read from and write to a TRUF.NETWORK node. This page takes you from a fresh Ubuntu or macOS machine to a node that answers at `http://localhost:8484`, the address the SDK examples use by default. Every command is on this page, and each block is safe to run again.
+
+The node you build here does not validate blocks. It follows the network, keeps its own copy of the data, and serves reads and transactions to your apps.
+
+<Info>
+A node follows one network, and the database on the machine holds one network. Use the testnet to rehearse, because it needs no real funds. The [fact sheet](/reference/fact-sheet#networks-and-endpoints) lists both chain IDs.
+</Info>
+
+## What you need
+
+- A fresh Ubuntu 22.04 or 24.04 machine (x86-64 or arm64), or a Mac (Intel or Apple silicon) with an admin password.
+- A user that can run `sudo` on Ubuntu.
+- 8 GB of memory and a 100 GB SSD. The database was 22 GB right after a mainnet snapshot restore in one test run and keeps growing. See [hardware](/node-operator-guide#hardware) for what these numbers rest on.
+- An open outbound connection. To accept peers, also allow inbound TCP on port 6600.
+- A few hours for the first mainnet sync. Plan for less on testnet.
+
+## Prepare the machine
+
+Choose your system. You do this once, whichever network you run.
+
+<Tabs>
+  <Tab title="Ubuntu">
+    <Steps>
+      <Step title="Install the tools and the node program">
+        This installs the tools the later steps use and downloads the newest [`kwild` release](https://github.com/trufnetwork/node/releases) for your machine. It works on x86-64 and arm64. `kwild` is the node program.
+
+        ```bash
+        sudo apt-get update
+        sudo apt-get install -y curl ca-certificates tar jq openssl
+
+        V=$(curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
+        OS=$(uname -s | tr A-Z a-z)
+        ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+        mkdir -p ~/tn ~/.local/bin
+        cd ~/tn
+        curl -fsSLO "https://github.com/trufnetwork/node/releases/download/$V/tn_${V#v}_${OS}_${ARCH}.tar.gz"
+        tar -xzf "tn_${V#v}_${OS}_${ARCH}.tar.gz" kwild
+        cp kwild ~/.local/bin/kwild
+        chmod +x ~/.local/bin/kwild
+
+        echo 'export PATH="$HOME/.local/bin:/usr/lib/postgresql/16/bin:$PATH"' > ~/tn/env.sh
+        . ~/tn/env.sh
+        kwild version
+        ```
+
+        The last command prints the release you installed. Your version and commit will differ from these example numbers.
+
+        ```text
+         Version:	2.6.9
+         Git commit:	dfe8f6347
+         Built:		2026-12-01T17:30:41+07:00 (commit time)
+         Go version:	go1.25.3
+         OS/Arch:	linux/amd64
+        ```
+
+        It also writes `~/tn/env.sh`, a one-line file that puts `kwild` and the PostgreSQL 16 tools on your `PATH`. Every later block loads it, so you do not need to edit your shell profile.
+      </Step>
+      <Step title="Install and set up PostgreSQL 16">
+        The node stores its data in PostgreSQL. This block adds the PostgreSQL package repository, installs version 16 and `pg_repack`, applies the settings the node needs, creates the node's database roles and gives the node's role a password. Run it again at any time. It keeps your existing password.
+
+        ```bash
+        # Add the PostgreSQL package repository, then install PostgreSQL 16 and pg_repack.
+        sudo install -d /usr/share/postgresql-common/pgdg
+        sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+        . /etc/os-release
+        echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+          | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+        sudo apt-get update
+        sudo apt-get install -y postgresql-16 postgresql-16-repack
+
+        # Start it, then apply the settings the node needs.
+        sudo pg_ctlcluster 16 main restart
+        cd /tmp
+        sudo -u postgres psql -v ON_ERROR_STOP=1 --no-psqlrc <<'SQL'
+        ALTER SYSTEM SET wal_level = 'logical';
+        ALTER SYSTEM SET max_wal_senders = 10;
+        ALTER SYSTEM SET max_replication_slots = 10;
+        ALTER SYSTEM SET track_commit_timestamp = on;
+        ALTER SYSTEM SET wal_sender_timeout = 0;
+        ALTER SYSTEM SET max_prepared_transactions = 200;
+        ALTER SYSTEM SET max_locks_per_transaction = 4096;
+        ALTER SYSTEM SET max_connections = 128;
+        SQL
+        sudo pg_ctlcluster 16 main restart
+
+        # Create the node's database roles, using the script from the release you installed.
+        . ~/tn/env.sh
+        V=v$(kwild version | awk '/Version:/ {print $2}')
+        curl -fsSL "https://raw.githubusercontent.com/trufnetwork/node/$V/deployments/postgres-roles.sql" -o ~/tn/postgres-roles.sql
+        sudo -u postgres psql -v ON_ERROR_STOP=1 --no-psqlrc < ~/tn/postgres-roles.sql >/dev/null
+
+        # Give the node's role a password. It stays in a file only you can read.
+        [ -f ~/tn/db-pass ] || (umask 077; openssl rand -hex 16 > ~/tn/db-pass)
+        echo "ALTER ROLE kwild PASSWORD '$(cat ~/tn/db-pass)';" | sudo -u postgres psql -v ON_ERROR_STOP=1 --no-psqlrc
+        ```
+
+        It ends with `ALTER ROLE`. The database listens on `127.0.0.1` only, which is the Ubuntu default. Never open port 5432 to the internet.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="macOS">
+    <Steps>
+      <Step title="Install the tools and the node program">
+        This installs [Homebrew](https://brew.sh) if you do not have it, then `jq` and the PostgreSQL 16 tools, and downloads the newest [`kwild` release](https://github.com/trufnetwork/node/releases) for your Mac. It works on Intel and Apple silicon. Homebrew asks for your password once.
+
+        ```bash
+        # Install Homebrew if you do not have it. It asks for your password.
+        if ! command -v brew >/dev/null 2>&1; then
+          /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        fi
+        [ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
+        [ -x /usr/local/bin/brew ] && eval "$(/usr/local/bin/brew shellenv)"
+        brew install jq postgresql@16
+
+        V=$(curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
+        OS=$(uname -s | tr A-Z a-z)
+        ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+        mkdir -p ~/tn ~/.local/bin
+        cd ~/tn
+        curl -fsSLO "https://github.com/trufnetwork/node/releases/download/$V/tn_${V#v}_${OS}_${ARCH}.tar.gz"
+        tar -xzf "tn_${V#v}_${OS}_${ARCH}.tar.gz" kwild
+        cp kwild ~/.local/bin/kwild
+        chmod +x ~/.local/bin/kwild
+
+        cat > ~/tn/env.sh <<ENV
+        export PATH="\$HOME/.local/bin:$(brew --prefix postgresql@16)/bin:$(brew --prefix)/bin:/Applications/Docker.app/Contents/Resources/bin:\$PATH"
+        ENV
+        . ~/tn/env.sh
+        kwild version
+        ```
+
+        The last command prints the release you installed, in the same layout as on Ubuntu, ending in `OS/Arch:	darwin/arm64` or `darwin/amd64`. It also writes `~/tn/env.sh`, a one-line file that puts `kwild` and the PostgreSQL 16 tools on your `PATH`. Every later block loads it, so you do not need to edit your shell profile.
+      </Step>
+      <Step title="Run PostgreSQL 16 in Docker">
+        Homebrew has no `pg_repack` for PostgreSQL 16, which the node's database setup needs, so on a Mac you run the database from the pre-built image in [Docker Desktop](https://www.docker.com/products/docker-desktop/). This block installs Docker Desktop if it is missing, starts it, runs the database, creates the node's roles and gives the node's role a password. The first launch of Docker Desktop can ask you to accept its terms in a window. Accept them and the block carries on. Run it again at any time.
+
+        ```bash
+        # Install Docker Desktop if you do not have it, then start it.
+        . ~/tn/env.sh
+        command -v docker >/dev/null 2>&1 || brew install --cask docker
+        open -a Docker
+        until docker info >/dev/null 2>&1; do sleep 3; done
+
+        # Run PostgreSQL 16 on your own machine only.
+        docker start tn-postgres 2>/dev/null || docker run -d --name tn-postgres \
+          -p 127.0.0.1:5432:5432 \
+          -e POSTGRES_HOST_AUTH_METHOD=trust \
+          -v tn-pgdata:/var/lib/postgresql/data \
+          --shm-size=1gb --restart unless-stopped \
+          ghcr.io/trufnetwork/kwil-postgres:16.8-2
+        until docker exec tn-postgres pg_isready -h 127.0.0.1 -U postgres -q; do sleep 1; done
+
+        # Create the node's database roles, using the script from the release you installed.
+        V=v$(kwild version | awk '/Version:/ {print $2}')
+        curl -fsSL "https://raw.githubusercontent.com/trufnetwork/node/$V/deployments/postgres-roles.sql" \
+          | docker exec -i tn-postgres psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 --no-psqlrc >/dev/null
+
+        # Give the node's role a password. It stays in a file only you can read.
+        [ -f ~/tn/db-pass ] || (umask 077; openssl rand -hex 16 > ~/tn/db-pass)
+        echo "ALTER ROLE kwild PASSWORD '$(cat ~/tn/db-pass)';" \
+          | docker exec -i tn-postgres psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 --no-psqlrc
+        ```
+
+        It ends with `ALTER ROLE`. The `127.0.0.1` in the port setting keeps the database off your network. Never open port 5432 to the internet.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Run the node
+
+Choose your network. The steps are the same on both. Every block starts by loading `~/tn/env.sh`, so open a new terminal whenever you like.
+
+<Tabs>
+  <Tab title="Mainnet">
+    <Steps>
+      <Step title="Create the node configuration">
+        This saves the mainnet genesis file, then initializes the node against it. The init command also keeps the RPC on your own machine, moves the admin socket out of `/tmp`, lets state sync retry for a long download, and saves the database password in the node's `config.toml`. It stops if the node directory already exists, so it never overwrites a node. Run it again at any time.
+
+        ```bash
+        . ~/tn/env.sh
+        ROOT=~/tn-mainnet
+        cat > ~/tn/mainnet-genesis.json <<'EOF'
+        {
+            "chain_id": "tn-v2.1",
+            "initial_height": 195391,
+            "db_owner": "0xEC36224A679218Ae28FCeCe8d3c68595B87Dd832",
+            "validators": [
+              {
+                "pubkey": "0c830b69790eaa09315826403c2008edc65b5c7132be9d4b7b4da825c2a166ae",
+                "type": "ed25519",
+                "power": 1
+              }
+            ],
+            "state_hash": "e4c6e9961abc32c3c0ad0c6789d39dbba08d6641223113cadf65773a0b247005",
+            "migration": {
+              "start_height": 0,
+              "end_height": 0
+            },
+            "leader": {
+              "type": "ed25519",
+              "key": "0c830b69790eaa09315826403c2008edc65b5c7132be9d4b7b4da825c2a166ae"
+            },
+            "max_block_size": 6291456,
+            "join_expiry": "168h0m0s",
+            "disabled_gas_costs": true,
+            "max_votes_per_tx": 200
+          }
+        EOF
+
+        if [ -d "$ROOT" ]; then
+          echo "$ROOT already exists, leaving it as it is"
+        else
+          kwild setup init \
+            --genesis ~/tn/mainnet-genesis.json \
+            --root "$ROOT" \
+            --rpc.listen 127.0.0.1:8484 \
+            --admin.listen "$ROOT/admin.sock" \
+            --db.pass "$(cat ~/tn/db-pass)" \
+            --state-sync.enable \
+            --state-sync.max-retries 500 \
+            --p2p.bootnodes "1fb91e9aa09d0e4467e1c42883a7ea7e89aaf8dfe3ccec1990096e058907f7e9#ed25519@node-1.mainnet.truf.network:26656,66a720f322c30018bebc0ee4efa013a8e5982ea75cea27453eaad5cc8bfc5435#ed25519@node-2.mainnet.truf.network:26656" \
+            --state-sync.trusted-providers "1fb91e9aa09d0e4467e1c42883a7ea7e89aaf8dfe3ccec1990096e058907f7e9#ed25519@node-1.mainnet.truf.network:26656"
+          chmod 600 "$ROOT/config.toml"
+        fi
+
+        grep chain_id "$ROOT/genesis.json"
+        ```
+
+        It prints the directory it made and then the chain ID. The chain ID must be `tn-v2.1`. Any other value means the wrong genesis file is in use. Delete the node directory and run the block again.
+
+        ```text
+        Kwil node configuration generated at /home/you/tn-mainnet
+          "chain_id": "tn-v2.1",
+        ```
+
+        <Warning>
+        Never open, print, copy or paste `nodekey.json` in the node directory. It is the node's private identity and stays on the node.
+        </Warning>
+      </Step>
+      <Step title="Start the node">
+        This starts `kwild` in the background, waits 45 seconds, and shows the lines that matter. If the node is already running, it says so and does nothing. The first sync is the biggest of the two networks: the snapshot was 213 chunks of about 16 MB in one run, a little over 3 GB, and the whole sync took about five hours in one earlier test.
+
+        ```bash
+        . ~/tn/env.sh
+        if pgrep -f "kwild start --root $HOME/tn-mainnet" >/dev/null; then
+          echo "kwild is already running"
+        else
+          nohup kwild start --root ~/tn-mainnet > ~/tn-mainnet.out 2>&1 < /dev/null &
+          sleep 45
+        fi
+        grep -E "Starting kwild|Connected to bootstrap|verified snapshot" ~/tn-mainnet/kwild.log | cut -c1-200
+        ```
+
+        You should see the version line, a connection to each bootnode, and `verified snapshot with trusted provider`. That last line means the node accepted a snapshot that a trusted provider vouched for. After it, the node downloads the snapshot, loads it into PostgreSQL, then replays every block since the snapshot. The RPC can stop answering while it replays. That is not a crash. Leave it running, and do not restart it, because a restart throws away a download in progress. Follow it with `tail -f ~/tn-mainnet/kwild.log`.
+
+        ```text
+        2026-12-17 05:24:40.517 [INF] KWILD: Starting kwild version 2.6.9
+        ... [INF] P2P: Connected to bootstrap peer <node id>@<address>
+        ... [INF] STATESYNC: verified snapshot with trusted provider {provider=... snapshot=SnapshotMetadata{Height: ..., Chunks: ...
+        ```
+      </Step>
+      <Step title="Verify node synchronization">
+        Run this from the same terminal or a new one. It asks the node about itself over the admin socket you set in the init step, and over the RPC.
+
+        ```bash
+        . ~/tn/env.sh
+        kwild admin status -s ~/tn-mainnet/admin.sock
+        curl -s http://127.0.0.1:8484/api/v1/health | jq '.healthy, .services.user.syncing, .services.user.block_height'
+        ```
+
+        While the node restores, the first command fails with `dial unix ... connect: no such file or directory`, because the admin service starts after the restore. The second command can fail to connect for the same reason. Both are normal. Once the node is up, the second command prints three lines. For a node that has caught up they read like this:
+
+        ```text
+        true
+        false
+        <block height>
+        ```
+
+        The first line is `healthy`, the second is `syncing` and the third is the block height. The node is ready when `healthy` is `true` and `syncing` is `false`. Compare the height with the live one on the [mainnet health endpoint](https://api.trufscan.io/mainnet/v1/health). They should be within a few blocks of each other.
+      </Step>
+      <Step title="Point the SDK at it">
+        Set the node address in the shell you run your SDK code from, then run any example from the [SDK pages](/sdk/read-streams).
+
+        ```bash
+        export TN_NODE_URL=http://localhost:8484
+        ```
+
+        If your SDK runs on another machine, do not open port 8484 to the internet. Read [security](/node-operator-guide#security) first.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Testnet">
+    <Steps>
+      <Step title="Create the node configuration">
+        This saves the testnet genesis file, then initializes the node against it. The init command also keeps the RPC on your own machine, moves the admin socket out of `/tmp`, lets state sync retry for a long download, and saves the database password in the node's `config.toml`. It stops if the node directory already exists, so it never overwrites a node. Run it again at any time.
+
+        ```bash
+        . ~/tn/env.sh
+        ROOT=~/tn-testnet
+        cat > ~/tn/testnet-genesis.json <<'EOF'
+        {
+          "chain_id": "testnet-v1",
+          "initial_height": 0,
+          "db_owner": "0x231ea6C42aD77036237EF1C6398b76D0afc7Fd9e",
+          "validators": [
+            {
+              "pubkey": "0368d4f915451a5c58782b804c49cc784bfcd2866e8f6c21799e3577f2441a5799",
+              "type": "secp256k1",
+              "power": 1
+            }
+          ],
+          "migration": {
+            "start_height": 0,
+            "end_height": 0
+          },
+          "leader": {
+            "type": "secp256k1",
+            "key": "0368d4f915451a5c58782b804c49cc784bfcd2866e8f6c21799e3577f2441a5799"
+          },
+          "max_block_size": 6291456,
+          "join_expiry": "168h0m0s",
+          "disabled_gas_costs": true,
+          "max_votes_per_tx": 200
+        }
+        EOF
+
+        if [ -d "$ROOT" ]; then
+          echo "$ROOT already exists, leaving it as it is"
+        else
+          kwild setup init \
+            --genesis ~/tn/testnet-genesis.json \
+            --root "$ROOT" \
+            --rpc.listen 127.0.0.1:8484 \
+            --admin.listen "$ROOT/admin.sock" \
+            --db.pass "$(cat ~/tn/db-pass)" \
+            --state-sync.enable \
+            --state-sync.max-retries 500 \
+            --p2p.bootnodes "0368d4f915451a5c58782b804c49cc784bfcd2866e8f6c21799e3577f2441a5799#secp256k1@3.141.77.16:6600,0237d8c37fe15c4837027701efad2db3cf2705abbf8a6cf7c77c4ea5f895a436eb#secp256k1@13.58.112.159:6600" \
+            --state-sync.trusted-providers "0368d4f915451a5c58782b804c49cc784bfcd2866e8f6c21799e3577f2441a5799#secp256k1@3.141.77.16:6600"
+          chmod 600 "$ROOT/config.toml"
+        fi
+
+        grep chain_id "$ROOT/genesis.json"
+        ```
+
+        It prints the directory it made and then the chain ID. The chain ID must be `testnet-v1`. Any other value means the wrong genesis file is in use. Delete the node directory and run the block again.
+
+        ```text
+        Kwil node configuration generated at /home/you/tn-testnet
+          "chain_id": "testnet-v1",
+        ```
+
+        <Warning>
+        Never open, print, copy or paste `nodekey.json` in the node directory. It is the node's private identity and stays on the node.
+        </Warning>
+      </Step>
+      <Step title="Start the node">
+        This starts `kwild` in the background, waits 45 seconds, and shows the lines that matter. If the node is already running, it says so and does nothing. The testnet snapshot was 45 chunks of about 16 MB in one run, so the first download is much smaller than on mainnet, but the replay after it still takes time.
+
+        ```bash
+        . ~/tn/env.sh
+        if pgrep -f "kwild start --root $HOME/tn-testnet" >/dev/null; then
+          echo "kwild is already running"
+        else
+          nohup kwild start --root ~/tn-testnet > ~/tn-testnet.out 2>&1 < /dev/null &
+          sleep 45
+        fi
+        grep -E "Starting kwild|Connected to bootstrap|verified snapshot" ~/tn-testnet/kwild.log | cut -c1-200
+        ```
+
+        You should see the version line, a connection to each bootnode, and `verified snapshot with trusted provider`. That last line means the node accepted a snapshot that a trusted provider vouched for. After it, the node downloads the snapshot, loads it into PostgreSQL, then replays every block since the snapshot. The RPC can stop answering while it replays. That is not a crash. Leave it running, and do not restart it, because a restart throws away a download in progress. Follow it with `tail -f ~/tn-testnet/kwild.log`.
+
+        ```text
+        2026-12-17 05:24:40.517 [INF] KWILD: Starting kwild version 2.6.9
+        ... [INF] P2P: Connected to bootstrap peer <node id>@<address>
+        ... [INF] STATESYNC: verified snapshot with trusted provider {provider=... snapshot=SnapshotMetadata{Height: ..., Chunks: ...
+        ```
+      </Step>
+      <Step title="Verify node synchronization">
+        Run this from the same terminal or a new one. It asks the node about itself over the admin socket you set in the init step, and over the RPC.
+
+        ```bash
+        . ~/tn/env.sh
+        kwild admin status -s ~/tn-testnet/admin.sock
+        curl -s http://127.0.0.1:8484/api/v1/health | jq '.healthy, .services.user.syncing, .services.user.block_height'
+        ```
+
+        While the node restores, the first command fails with `dial unix ... connect: no such file or directory`, because the admin service starts after the restore. The second command can fail to connect for the same reason. Both are normal. Once the node is up, the second command prints three lines. For a node that has caught up they read like this:
+
+        ```text
+        true
+        false
+        <block height>
+        ```
+
+        The first line is `healthy`, the second is `syncing` and the third is the block height. The node is ready when `healthy` is `true` and `syncing` is `false`. Compare the height with the live one on the [testnet health endpoint](https://api.trufscan.io/testnet/v1/health). They should be within a few blocks of each other.
+      </Step>
+      <Step title="Point the SDK at it">
+        Set the node address in the shell you run your SDK code from, then run any example from the [SDK pages](/sdk/read-streams).
+
+        ```bash
+        export TN_NODE_URL=http://localhost:8484
+        ```
+
+        The [testnet quickstart](/quickstart) walks you through funding a key with free test tokens and making your first read and trade.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## If something goes wrong
+
+| What you see | What it means and what to do |
+|---|---|
+| `sudo: command not found` on Ubuntu | You are on a minimal image. Run `apt-get update && apt-get install -y sudo` as root, or run the commands as root without `sudo`. |
+| `kwild: command not found` | You are in a new terminal. Run `. ~/tn/env.sh` first. Every block does this itself. |
+| `kwild` stops at once and mentions `pg_dump` or `psql` | The PostgreSQL client tools on your `PATH` are not version 16. Run `. ~/tn/env.sh`, then `psql --version` and `pg_dump --version`. Both must say 16. |
+| `output directory ... already exists` from `kwild setup init` | The node directory exists from an earlier try. The block skips init in that case. To start over, stop `kwild`, then delete the directory and run the block again. |
+| `chain_id` is not the one for your network | You used the wrong genesis file. Delete the node directory and run the init block again. |
+| `password authentication failed for user "kwild"` | `~/tn/db-pass` does not match the password in the database. Run the database block again, then delete the node directory and run the init block again, or set the password in `~/tn-<network>/config.toml` under `[db]`. |
+| `dial unix ... admin.sock: connect: no such file or directory` | The node is still starting or restoring, or it is not running. Check `tail ~/tn-<network>/kwild.log`. |
+| `peer id mismatch` in the log | A bootnode ID is wrong. Use exactly the `--p2p.bootnodes` value from this page. |
+| The log shows no peers, or `Failed to get peers ... stream reset` | A VPN or firewall is blocking outbound connections. Turn the VPN off for the first sync and check that your machine can open outbound TCP connections. |
+| `kwild` exits during sync | Run the start block again. If it says `kwild is already running`, leave it alone. |
+| `AppHash mismatch, halting the node` | Your release is too old for a block the network has reached. Follow [upgrade a node](/node-upgrade#if-your-node-stopped-at-a-block). |
+| `port is already allocated` or `address already in use` for 5432 or 8484 | Another program uses that port. Stop it if it is yours, or choose another port with `--rpc.listen` or `--db.port` in the init block. |
+| The SDK says `connection refused` or `ECONNREFUSED` | Nothing listens at `TN_NODE_URL`. Check that `kwild` runs and that the RPC answers at `http://127.0.0.1:8484/api/v1/health`. |
+| The SDK returns empty results | The node is still syncing. Wait for `syncing` to be `false`. |
+
+The [node operator guide](/node-operator-guide) covers more, including how to run the node as a service so it restarts after a reboot.
+
+## Next
+
+<Columns cols={3}>
+  <Card title="Set up the SDK" icon="plug" href="/sdk/setup">
+    Install an SDK and connect it to your node.
+  </Card>
+  <Card title="Read streams" icon="chart-line" href="/sdk/read-streams">
+    Fetch your first data from the node.
+  </Card>
+  <Card title="Testnet quickstart" icon="rocket" href="/quickstart">
+    Fund a test key, read, publish and trade.
+  </Card>
+</Columns>
+
+The [source for the node](https://github.com/trufnetwork/node) is public if you want to read it.

@@ -1,6 +1,193 @@
 ---
-title: "Node Upgrade"
-description: "Step-by-step guide to upgrading your node in the TRUF.NETWORK."
+title: "Upgrade a node"
+description: "How to check whether a release is required, upgrade a node in place, verify it, roll back, and recover a node that stopped at a block."
 ---
 
-Instructions for upgrading Node are provided in the [README on our GitHub repository](https://github.com/trufnetwork/node/blob/main/docs/node-upgrade-guide.md).
+An in-place upgrade replaces the `kwild` program and keeps your data. It is the usual way to upgrade. This page shows how to tell whether a release is required, how to install it, how to check it, and how to go back.
+
+## Is the upgrade required
+
+Each release page opens with one line that says whether your node must install the release. Read it for the newest release with this command.
+
+```bash
+curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest | jq -r '.tag_name, (.body | split("\n")[0])'
+```
+
+It prints the release tag and that first line. The line takes one of these forms. The blocks and times here are examples.
+
+```text
+Upgrade: optional.
+Upgrade: required on mainnet from block 3300000 (about 2026-12-10 12:00 UTC), required on testnet from block 16300000 (about 2026-12-03 12:00 UTC).
+Upgrade: required on mainnet from block 3300000 (about 2026-12-10 12:00 UTC), optional on testnet.
+Upgrade: optional on mainnet, required on testnet from block 16300000 (about 2026-12-03 12:00 UTC).
+```
+
+`optional` means a node on the release before keeps following the chain. `required ... from block N` means your node must run this release, or a later one, before that network reaches block `N`. The time is an estimate from the block rate. The block is what counts.
+
+A release that is required on mainnet is published at least 7 days before its mainnet block. Releases up to v2.6.8 were published before this line, so their pages do not carry it.
+
+To get notices when a release appears, choose **Watch**, then **Custom**, then **Releases** on the [node repository](https://github.com/trufnetwork/node), or follow its [release feed](https://github.com/trufnetwork/node/releases.atom).
+
+To see which release your node runs, use `kwild version`. Its `Version` line is the release. A binary that prints `0.10.1` was built before releases carried their own version, as v2.6.8 was. If your node runs in Docker Compose, use this:
+
+```bash
+docker compose exec tn-node /app/kwild version
+```
+
+## Upgrade in place
+
+<Steps>
+  <Step title="Back up">
+    An upgrade leaves your data in place. A backup is insurance. Copy the node directory, which holds `config.toml`, `genesis.json` and `nodekey.json`, and take a snapshot or dump of the database if you have a way to. See [backups and snapshots](/node-operator-guide#backups-and-snapshots).
+
+    ```bash
+    cp -a ~/tn-mainnet ~/tn-mainnet.bak.$(date +%Y%m%d_%H%M%S)
+    ```
+
+    Use `~/tn-testnet` for a testnet node. The copy holds your node's private key, so keep it private too.
+  </Step>
+
+  <Step title="Install the release">
+    This block downloads the newest release for your machine, keeps a copy of the program you run now, stops the node and puts the new program in place. To pick another release, set `V` to its tag, such as `V=v2.6.9`, in place of the `V=` line. The block works for a node you started by hand and for one that runs under systemd.
+
+    ```bash
+    . ~/tn/env.sh
+    V=$(curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
+    OS=$(uname -s | tr A-Z a-z)
+    ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+    cd ~/tn
+    curl -fsSLO "https://github.com/trufnetwork/node/releases/download/$V/tn_${V#v}_${OS}_${ARCH}.tar.gz"
+    tar -xzf "tn_${V#v}_${OS}_${ARCH}.tar.gz" kwild
+    ~/tn/kwild version | sed -n 2p
+    cp ~/.local/bin/kwild ~/tn/kwild.previous
+    sudo systemctl stop kwild 2>/dev/null || pkill -x kwild; sleep 5
+    cp ~/tn/kwild ~/.local/bin/kwild
+    kwild version | sed -n 2p
+    ```
+
+    Both version lines show the new release, for example ` Version:	2.6.9`. A binary you build yourself prints the `git describe` version of your clone instead, such as `2.6.8-4-g9e008683`.
+
+    If you use Docker Compose, set the new tag and recreate the stack instead:
+
+    ```bash
+    cd ~/truf-node
+    echo "TN_NODE_TAG=$(curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')" > .env
+    docker compose pull tn-node postgres-roles
+    docker compose up -d
+    ```
+  </Step>
+
+  <Step title="Run the database roles script again">
+    Some releases change the database roles script. Run it again after every upgrade. It is safe to run again, and it takes a second. The Compose stack runs it for you each time it starts, so skip this step there.
+
+    ```bash
+    V=v$(kwild version | awk '/Version:/ {print $2}')
+    curl -fsSL "https://raw.githubusercontent.com/trufnetwork/node/$V/deployments/postgres-roles.sql" -o ~/tn/postgres-roles.sql
+    sudo -u postgres psql -v ON_ERROR_STOP=1 --no-psqlrc < ~/tn/postgres-roles.sql >/dev/null
+    ```
+
+    If your database runs in Docker, use `docker exec -i tn-postgres psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 --no-psqlrc < ~/tn/postgres-roles.sql` in place of the last line.
+
+    Run it with no `pg_repack` session open. If a release adds a second event trigger for `pg_repack`'s copies, a vacuum run copies every table from then on. Read the `tn_vacuum` notes in the [operator guide](/node-operator-guide#optional-extensions) first.
+  </Step>
+
+  <Step title="Start the node">
+    ```bash
+    sudo systemctl start kwild 2>/dev/null || { . ~/tn/env.sh; nohup kwild start --root ~/tn-mainnet > ~/tn-mainnet.out 2>&1 < /dev/null & }
+    sleep 30
+    curl -s http://127.0.0.1:8484/api/v1/health | jq '.healthy, .services.user.syncing, .services.user.block_height'
+    ```
+
+    Use `~/tn-testnet` for a testnet node. The node can take a minute to answer. It is caught up when `healthy` is `true`, `syncing` is `false` and the block height rises when you run the command again.
+  </Step>
+
+  <Step title="Check the logs">
+    Read a minute of the log for errors. Confirm that your block height advances and that peers connect.
+
+    ```bash
+    sudo journalctl -u kwild -n 50 --no-pager
+    tail -n 50 ~/tn-mainnet/kwild.log
+    ```
+
+    The first command works for a service and the second for any node.
+  </Step>
+</Steps>
+
+## A required release
+
+A required release changes how blocks run from the block its release page names. It runs every block before that one the same way as the release before it, so you can install it at any time before the block. A node that still runs an older release when the network reaches the block stops there. See [if your node stopped at a block](#if-your-node-stopped-at-a-block).
+
+1. Read the first line of the release page, as in [Is the upgrade required](#is-the-upgrade-required). For example: `Upgrade: required on mainnet from block 3300000 (about 2026-12-10 12:00 UTC), optional on testnet.` A mainnet node must run this release, or a later one, before mainnet reaches block 3300000. On testnet the release is optional.
+2. See how far your node is from that block.
+
+   ```bash
+   curl -s http://127.0.0.1:8484/api/v1/health | jq '.services.user.block_height'
+   ```
+
+3. Install the release before the block, as in the steps above.
+4. Check that your node reports the release and that its height keeps advancing.
+
+## If your node stopped at a block
+
+A node that runs an older release stops at the first block it computes differently from the network. `kwild` logs this line:
+
+```text
+processAndCommit: AppHash mismatch, halting the node. expected: <app hash your node computed>, received: <app hash the network committed>
+```
+
+While the node follows the chain, this text is the `reason` of the log line `Received halt signal, stopping the consensus engine`. While it catches up, for example after a restart, it is part of the error `kwild` stops with, such as `failed to apply block at height: <height>: error: processAndCommit: AppHash mismatch, halting the node. ...`.
+
+The node does not commit that block. Its writes stay in database transactions that `kwild` rolls back when it stops or starts, the block is not stored, and the node stays at the block before it. Started again on the same release, it applies the block again and stops at the same place. A service that restarts itself only repeats the stop.
+
+To recover:
+
+1. Find the release that is required from that block on. Read the first line of recent releases, as in [Is the upgrade required](#is-the-upgrade-required), or list the newest tags with `curl -fsSL https://api.github.com/repos/trufnetwork/node/releases | jq -r '.[:5][] | .tag_name'`.
+2. Install it as in [Upgrade in place](#upgrade-in-place).
+3. Start the node. It applies the block again with the new release and continues from there. You do not need to reset the node or restore a snapshot.
+4. Check that the height passes the block:
+
+   ```bash
+   curl -s http://127.0.0.1:8484/api/v1/health | jq '.services.user.block_height'
+   ```
+
+If the node stops at the same block while `kwild version` prints the required release, ask for help in the [Discord community](https://discord.com/invite/5AMCBYxfW4) and paste the log lines. Do not paste `nodekey.json` or `config.toml`.
+
+## Roll back
+
+If a new release does not start or misbehaves, put the old program back. The install step kept a copy.
+
+```bash
+sudo systemctl stop kwild 2>/dev/null || pkill -x kwild; sleep 5
+cp ~/tn/kwild.previous ~/.local/bin/kwild
+kwild version | sed -n 2p
+```
+
+Then start the node as in [Upgrade in place](#upgrade-in-place). With Docker Compose, set `TN_NODE_TAG` in `.env` to the old tag, then run `docker compose pull tn-node postgres-roles` and `docker compose up -d`.
+
+Roll back only to a release that is still allowed. Do not run an older release past a block that a newer release requires, because it stops at that block. If the old release cannot read the data the new one wrote, restore the backup of the node directory and the database from before the upgrade, or reset the node. See [reset a node](/node-operator-guide#reset-a-node).
+
+## When a release needs a network migration
+
+Most releases need nothing more than the steps above. When a new version changes consensus rules in a way a program swap cannot handle, the network moves to a new genesis file. The release page says so, gives the steps and says when the change happens. In that case:
+
+1. Back up the node directory, as in the first step above.
+2. Follow the [reset a node](/node-operator-guide#reset-a-node) procedure. It keeps your node's identity and clears the chain data, and the node then syncs with the genesis and bootnodes that the release page lists.
+3. Run the roles script again before you start the node. A fresh database makes the `kwild` role a superuser until the script runs.
+
+If the release page of your target version says it needs a network migration, ask in the [Discord community](https://discord.com/invite/5AMCBYxfW4) before you proceed.
+
+## PostgreSQL
+
+A minor `kwild` release does not need a database upgrade. If the release notes name a new `kwil-postgres` image and your database runs in Docker, recreate the container when it suits you. Your data volume stays.
+
+```bash
+sudo systemctl stop kwild 2>/dev/null || pkill -x kwild; sleep 5
+docker stop tn-postgres && docker rm tn-postgres
+```
+
+Then run the database step from the macOS tab of the [node quickstart](/node/quickstart), with the new image tag in place of `16.8-2`. It starts a container on the existing volume and runs the roles script. Then start the node.
+
+## Next
+
+- [Node operator guide](/node-operator-guide)
+- [Node quickstart](/node/quickstart)

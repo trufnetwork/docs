@@ -1,6 +1,528 @@
 ---
-title: "Node Operator Guide"
-description: "Comprehensive guide to setting up and running a TRUF.NETWORK (TN) node."
+title: "Node operator guide"
+description: "Hardware, ports, PostgreSQL, configuration, security, running as a service, monitoring, backups and troubleshooting for a TRUF.NETWORK node."
 ---
 
-For detailed setup and usage instructions, please refer to the [README on our GitHub repository](https://github.com/trufnetwork/node/blob/main/docs/node-operator-guide.md).
+This guide covers everything you need to run a TRUF.NETWORK node that stays up. If you only want a node that your SDK can talk to, start with the [node quickstart](/node/quickstart). It takes a fresh Ubuntu or macOS machine to a syncing node. Come back here when you move to a real server.
+
+A node here is a non-validating node. It syncs with the network, keeps its own copy of the data, and serves reads and transactions to your apps. Your SDK talks to it at `http://localhost:8484` by default. See [set up the SDK](/sdk/setup).
+
+<Info>
+If you would rather not run a node, you can use a node that someone you trust runs for you, or the [API](/api/overview), which is in private beta.
+</Info>
+
+## How a node fits together
+
+A node is two programs that run side by side.
+
+| Program | What it does |
+|---|---|
+| `kwild` | The node. It talks to peers, checks blocks and answers your SDK. |
+| PostgreSQL 16 | Holds the node's data. Only `kwild` talks to it. |
+
+You can run PostgreSQL on the machine itself (Ubuntu) or in Docker (macOS, or any Linux). The quickstart shows both. This guide shows how to run the pair as a service, with systemd or with Docker Compose.
+
+## Hardware
+
+| Resource | Plan for |
+|---|---|
+| CPU | 2 vCPU or more |
+| Memory | 8 GB. The node's own Docker limits add up to 4.5 GB, and the AWS deployment guide in the node repository names 4 GB (a `t3.medium`) as its minimum. Leave room for the operating system and the restore. |
+| Disk | A 100 GB SSD. The database was 22 GB right after one mainnet snapshot restore and it grows with the chain. That same AWS guide names 30 GB as a minimum, which leaves little room. |
+| Network | A stable connection. Inbound TCP on 6600 is optional but helps the network. |
+
+These figures come from one test machine and from the node repository's guides. The project does not publish tested minimums, so watch your own memory and disk during the first sync and size up if you need to.
+
+The first sync is the heaviest part. It downloads a snapshot, loads it into PostgreSQL, then replays every block since the snapshot. The mainnet snapshot was a little over 3 GB in one run and the testnet snapshot under 1 GB. One mainnet test run took about five hours in total.
+
+## Ports
+
+| Port | Used for | Open to |
+|---|---|---|
+| 6600 | Peer-to-peer traffic between nodes. | The internet, if you want to accept peers. Without it your node still syncs by connecting out. |
+| 8484 | The node's RPC, which your SDK uses. | Only the machines that need it. Keep it on `127.0.0.1` unless you have a reason. |
+| 5432 | PostgreSQL. | Nobody. Bind it to `127.0.0.1` only. |
+| Admin socket | `kwild admin` commands. A Unix socket, not a network port. | Nobody. |
+
+The default P2P port is 6600. The mainnet bootnodes listen on 26656, so do not copy their port into your own `p2p.listen`.
+
+## Install
+
+The [node quickstart](/node/quickstart) has every command for Ubuntu and macOS, for mainnet and testnet. In short:
+
+1. Download the `kwild` release for your platform. The quickstart's first block resolves the newest release and your architecture for you.
+2. Install the PostgreSQL 16 tools. `kwild` refuses to start unless `psql` and `pg_dump` are version 16.
+3. Set up PostgreSQL 16 and the node's database roles.
+4. Run `kwild setup init` with the genesis file and bootnodes for your network.
+5. Start `kwild`.
+
+You do not need Go or the source code to run a node.
+
+## PostgreSQL
+
+Use PostgreSQL 16. The node needs these server settings. The quickstart applies them on Ubuntu, and the pre-built `ghcr.io/trufnetwork/kwil-postgres` image has them built in.
+
+| Setting | Value |
+|---|---|
+| `wal_level` | `logical` |
+| `max_wal_senders` | `10` |
+| `max_replication_slots` | `10` |
+| `track_commit_timestamp` | `on` |
+| `wal_sender_timeout` | `0` |
+| `max_prepared_transactions` | `200` |
+| `max_locks_per_transaction` | `4096` |
+| `max_connections` | `128` |
+
+On a server you manage yourself, set them with `ALTER SYSTEM SET ...` as the quickstart does, then restart PostgreSQL. A setting that is wrong makes the node fail at start with an error that names it.
+
+### Database roles
+
+The node connects as a role named `kwild` that owns its database and is not a superuser. A script from the node's release creates it. It also creates a second role, `tn_repack`, that the vacuum extension uses. Run the script as a PostgreSQL superuser before `kwild` starts, using the script from the release you run. The script is safe to run again, and you run it again after any upgrade that changes it.
+
+<Tabs>
+  <Tab title="PostgreSQL on the machine (Ubuntu)">
+    ```bash
+    . ~/tn/env.sh
+    V=v$(kwild version | awk '/Version:/ {print $2}')
+    curl -fsSL "https://raw.githubusercontent.com/trufnetwork/node/$V/deployments/postgres-roles.sql" -o ~/tn/postgres-roles.sql
+    sudo -u postgres psql -v ON_ERROR_STOP=1 --no-psqlrc < ~/tn/postgres-roles.sql >/dev/null
+    ```
+  </Tab>
+
+  <Tab title="PostgreSQL in Docker">
+    ```bash
+    . ~/tn/env.sh
+    V=v$(kwild version | awk '/Version:/ {print $2}')
+    until docker exec tn-postgres pg_isready -h 127.0.0.1 -U postgres -q; do sleep 1; done
+    curl -fsSL "https://raw.githubusercontent.com/trufnetwork/node/$V/deployments/postgres-roles.sql" \
+      | docker exec -i tn-postgres psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 --no-psqlrc >/dev/null
+    ```
+  </Tab>
+</Tabs>
+
+The script makes `kwild` a regular role with no superuser rights, creates the `kwild` database, a publication the node reads its changes from, two event triggers that give its tables full replica identity, and the `pg_repack` extension. It leaves the node's data as it is.
+
+### Rules for the database
+
+- Use a database server only for `kwild`. Do not share it with other applications.
+- Keep `kwild` on the `kwild` role. Do not point it at the `postgres` superuser.
+- Never expose port 5432 to the internet. On Ubuntu, `listen_addresses` stays `localhost`. In Docker, publish it as `127.0.0.1:5432:5432`.
+- Keep the data on a persistent volume or disk, so removing a container does not remove the data.
+- Give the `kwild` role a password and put it in `config.toml` under `[db]` as `pass`. The quickstart does this, and keeps the password in `~/tn/db-pass` with mode 600.
+
+If your node was set up before the roles script existed, it connects as a superuser. Stop `kwild`, run the script as above, and start `kwild` again. If you drop or reset the database, run the script again before you start `kwild`. A fresh container from the Docker image makes `kwild` a superuser again until the script runs.
+
+## Configuration
+
+`kwild setup init` writes `config.toml` in the node directory. You can pass most settings as flags to `init`, edit the file, or set an environment variable. Flags win over environment variables, which win over `config.toml`. Restart `kwild` after you change the file. Run `kwild setup init --help` to list every flag.
+
+The node directory holds these files:
+
+| File | What it is | Keep it |
+|---|---|---|
+| `config.toml` | The node's settings, including the database password. | Back it up. Keep it mode 600. |
+| `genesis.json` | The network's genesis file. Its `chain_id` says which network the node follows. | Back it up. |
+| `nodekey.json` | The node's private identity. | Private, on the node only. Never paste it anywhere. |
+
+### Settings you will change
+
+```toml
+[p2p]
+listen = '0.0.0.0:6600'
+bootnodes = ['...']          # peers to connect to first
+external_address = ''        # set this if the node sits behind NAT
+
+[db]
+host = '127.0.0.1'
+port = '5432'
+user = 'kwild'
+pass = '...'                 # the password from ~/tn/db-pass
+dbname = 'kwild'
+
+[rpc]
+listen = '127.0.0.1:8484'    # the init default is 0.0.0.0:8484
+timeout = '20s'
+private = false
+
+[admin]
+enable = true
+listen = '/home/you/tn-mainnet/admin.sock'   # the init default is /tmp/kwild.socket
+
+[snapshots]
+enable = false               # serve snapshots to other nodes
+recurring_height = 14400
+max_snapshots = 3
+
+[state_sync]
+enable = true
+trusted_providers = ['...']
+max_retries = 500            # the init default is 3
+```
+
+### Network values
+
+The chain IDs are in the [fact sheet](/reference/fact-sheet#networks-and-endpoints). The genesis files and the bootnode lists for both networks are in the [node quickstart](/node/quickstart), in the configuration step of each network tab. Use them as printed there.
+
+<Warning>
+Check `chain_id` in `genesis.json` before you start a node. A node set up against the wrong genesis file follows the wrong network. If you see a chain ID you did not expect, delete the node directory and run `init` again.
+</Warning>
+
+### Optional extensions
+
+Two extensions run inside `kwild`. Both affect only your node, not the network. Set them in `config.toml` and restart `kwild`. All values are strings.
+
+**`tn_cache`** caches expensive stream queries, so reads on deep composed streams are as fast as on simple ones. It is off by default. It is not used when a query sets `frozen_at` or `base_time`.
+
+```toml
+[extensions.tn_cache]
+enabled = "true"
+resolution_schedule = "0 0 * * *"   # when to look for new streams that match a wildcard
+max_block_age = "1h"                # pause refreshes while the node is behind by more than this
+streams_inline = '''
+[
+  {
+    "data_provider": "0x4710a8d8f0d845da110086812a32de6d90d7ff5c",
+    "stream_id": "stai0000000000000000000000000000",
+    "cron_schedule": "0 * * * *",
+    "include_children": true
+  }
+]
+'''
+```
+
+Each entry names a stream and a five-field cron schedule for how often to refresh it. Use `streams_inline` or `streams_csv_file`, never both. A CSV file has the columns `data_provider`, `stream_id`, `cron_schedule`, and optionally `from`, `include_children` and `base_time`. Its path is relative to the node directory. A `stream_id` of `*` caches every stream of that provider.
+
+**`tn_vacuum`** reclaims disk space with `pg_repack` on a block interval. It runs as the `tn_repack` role the roles script creates.
+
+```toml
+[extensions.tn_vacuum]
+enabled = "true"
+block_interval = "50000"
+# pg_repack_jobs = "1"
+```
+
+Use 25000 to 50000 blocks for a busy node and 75000 to 100000 for a read-heavy one. `pg_repack` must be on the node's `PATH`. The Docker image has it, and on Ubuntu the quickstart installs `postgresql-16-repack`. If a run fails with `permission denied`, run the roles script again, then restart `kwild`. If a run fails with `cannot update table ... does not have a replica identity`, run the roles script again as a superuser while no `pg_repack` session is open. Once the second event trigger is in place, a run copies every table, and on a large database the copy of the biggest table can take longer than the node waits for a block to commit, which makes `kwild` restart. Turn `tn_vacuum` on only if you need the disk space back.
+
+## Security
+
+A node holds a private identity and answers requests from the network. Treat it like any internet-facing server.
+
+### RPC binding
+
+The init command writes `listen = '0.0.0.0:8484'` by default, which publishes an unauthenticated RPC on every network interface. The quickstart sets it to `127.0.0.1:8484`. Keep it that way unless you mean to serve other machines.
+
+- For an SDK on the same machine, use `listen = '127.0.0.1:8484'`.
+- For apps on other machines, bind to a private address, such as a VPN or a private network, and limit it with a firewall.
+- To serve the public, put a reverse proxy with TLS and rate limits in front of the RPC. Do not publish port 8484 directly.
+
+You can also set `private = true` under `[rpc]`. Every call then needs a signed challenge, and ad hoc queries and raw transaction lookups are turned off. This reduces the risk of requests that overload the node. Test your SDK against a private node before you rely on it.
+
+### Admin socket
+
+The admin service controls the node. Keep it on a Unix socket, which only your user and root can reach.
+
+- The default path, `/tmp/kwild.socket`, can collide with another Kwil node on the same machine. Put it in the node directory, as the quickstart does.
+- When you move it, pass the new path to every admin command with `-s`.
+- Do not move the admin service to a TCP address that other machines can reach.
+
+### What never to expose
+
+- Port 5432, the database.
+- The admin socket or any TCP address that serves admin commands.
+- `nodekey.json`. Never print it, paste it in a chat, put it in a ticket or commit it. Back it up to storage only you control.
+- `config.toml`, which holds the database password.
+- Your wallet keys. A node needs none to sync or to serve reads.
+
+### Host hygiene
+
+- Run `kwild` as a normal user, not as root.
+- Allow SSH only from addresses you trust.
+- On Ubuntu, check that the database port is private with `sudo ss -tulpn | grep 5432`. It must show only `127.0.0.1:5432`. Docker can publish ports around `ufw`, which is one more reason to publish with `127.0.0.1:` in the Docker command.
+- Install operating system updates, and follow [node releases](/node-upgrade#is-the-upgrade-required) for node updates.
+
+## Run under systemd
+
+A service restarts the node after a reboot. This applies to Ubuntu and other systemd Linux machines, with PostgreSQL on the machine or in Docker (started with `--restart unless-stopped`, as in the quickstart).
+
+If you started `kwild` by hand with the quickstart, the block below stops it first. Choose your network on the first line.
+
+```bash
+NET=mainnet   # or testnet
+pkill -x kwild; sleep 5
+sudo tee /etc/systemd/system/kwild.service >/dev/null <<EOF
+[Unit]
+Description=TRUF.NETWORK node ($NET)
+After=network-online.target postgresql.service docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$USER
+Environment=PATH=/usr/lib/postgresql/16/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=$HOME/.local/bin/kwild start --root $HOME/tn-$NET
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=65535
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now kwild
+sleep 5
+sudo systemctl status kwild --no-pager
+```
+
+The status shows `active (running)`. Read the log with `sudo journalctl -u kwild -f`, and the node's own file with `tail -f ~/tn-mainnet/kwild.log`. To restart the node after a config change, run `sudo systemctl restart kwild`.
+
+If `journalctl` shows `No journal files were found`, your system does not keep logs after a reboot. Run these commands:
+
+```bash
+sudo mkdir -p /var/log/journal
+sudo systemd-tmpfiles --create --prefix /var/log/journal
+sudo systemctl restart systemd-journald
+sudo systemctl restart kwild
+```
+
+A node that stops because it hit a block it computes differently from the network does not recover by restarting. See [if your node stopped at a block](/node-upgrade#if-your-node-stopped-at-a-block).
+
+## Run with Docker Compose
+
+Compose runs PostgreSQL, the roles script and the node as one stack, on any machine with Docker. The node image carries the PostgreSQL client tools it needs.
+
+<Steps>
+  <Step title="Create the node directory">
+    Run the configuration step for your network from the [node quickstart](/node/quickstart), with these three changes to the `kwild setup init` command, so the node reaches the database service and listens inside its container:
+
+    | Quickstart value | Use instead |
+    |---|---|
+    | `--root "$ROOT"` | `--root ~/truf-node/tn_data` |
+    | `--rpc.listen 127.0.0.1:8484` | Remove this line. The default, `0.0.0.0:8484`, is right inside a container. |
+    | `--db.pass "$(cat ~/tn/db-pass)"` | Remove this line. Add `--db.host postgres` in its place. |
+
+    Compose keeps the RPC private by publishing the port on `127.0.0.1` only. Keep the admin socket at its default. It is inside the container, so use `docker compose exec` for admin commands.
+  </Step>
+
+  <Step title="Save the Compose file">
+    Save this as `~/truf-node/compose.yaml`.
+
+    ```yaml
+    services:
+      postgres:
+        image: ghcr.io/trufnetwork/kwil-postgres:16.8-2
+        restart: unless-stopped
+        shm_size: 1gb
+        environment:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        volumes:
+          - ./pg-data:/var/lib/postgresql/data
+        healthcheck:
+          test: ["CMD-SHELL", "pg_isready -U postgres"]
+          interval: 5s
+          timeout: 5s
+          retries: 5
+
+      postgres-roles:
+        image: ghcr.io/trufnetwork/node:${TN_NODE_TAG:?set TN_NODE_TAG in .env to a release tag}
+        entrypoint: ["sh", "-c", "for i in $$(seq 60); do pg_isready --host=postgres --username=postgres --quiet && break; sleep 1; done; exec psql --host=postgres --username=postgres --no-psqlrc --set=ON_ERROR_STOP=1 --file=/app/postgres-roles.sql"]
+        restart: "no"
+        depends_on:
+          postgres:
+            condition: service_healthy
+
+      tn-node:
+        image: ghcr.io/trufnetwork/node:${TN_NODE_TAG:?set TN_NODE_TAG in .env to a release tag}
+        restart: unless-stopped
+        depends_on:
+          postgres:
+            condition: service_healthy
+          postgres-roles:
+            condition: service_completed_successfully
+        volumes:
+          - ./tn_data:/root/.kwild
+        ports:
+          - "127.0.0.1:8484:8484"
+          - "6600:6600"
+    ```
+  </Step>
+
+  <Step title="Start the stack">
+    The release tag goes in a `.env` file in the same folder. This block looks up the newest tag, saves it and starts the stack. Run it again to restart.
+
+    ```bash
+    cd ~/truf-node
+    echo "TN_NODE_TAG=$(curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')" > .env
+    docker compose up -d
+    docker compose ps
+    docker compose exec tn-node /app/kwild admin status
+    ```
+
+    Compose refuses to start without `TN_NODE_TAG`, so the stack never runs an image you did not choose.
+  </Step>
+</Steps>
+
+<Note>
+If the `tn_data` folder has no `config.toml`, the image creates a brand new network of its own instead of joining TRUF.NETWORK. Always run the init step first.
+</Note>
+
+## Monitoring
+
+### Is the node healthy and caught up
+
+The RPC has a health endpoint:
+
+```bash
+curl -s http://127.0.0.1:8484/api/v1/health | jq '.healthy, .services.user.syncing, .services.user.block_height'
+```
+
+You want `true`, `false` and a block height that rises. Compare the height with the live network on the [mainnet](https://api.trufscan.io/mainnet/v1/health) or [testnet](https://api.trufscan.io/testnet/v1/health) health endpoint. The [Trufscan explorer](https://trufscan.io) shows the chain too.
+
+`kwild admin status -s <socket>` and `kwild admin peers -s <socket>` give the node's own view. Pass the socket path you set in the init step.
+
+### Alert when the node stalls
+
+This script logs an error and exits with status 1 when the RPC stops answering or the block height has not moved since the last run. Run it from a timer every ten minutes. It needs `curl` and `jq`.
+
+```bash
+sudo tee /usr/local/bin/tn-watch.sh >/dev/null <<'EOF'
+#!/bin/sh
+# Exit 1 and log an error when the node's RPC stops answering or its block height stops moving.
+RPC=${TN_RPC:-http://127.0.0.1:8484}
+STATE=${TN_WATCH_STATE:-/var/tmp/tn-watch.height}
+H=$(curl -fsS --max-time 10 "$RPC/api/v1/health" | jq -r '.services.user.block_height // empty')
+if [ -z "$H" ]; then
+  logger -t tn-watch -p user.err "node RPC is not answering at $RPC"
+  exit 1
+fi
+if [ -f "$STATE" ] && [ "$(cat "$STATE")" = "$H" ]; then
+  logger -t tn-watch -p user.err "block height has not moved from $H"
+  exit 1
+fi
+echo "$H" > "$STATE"
+EOF
+sudo chmod +x /usr/local/bin/tn-watch.sh
+
+sudo tee /etc/systemd/system/tn-watch.service >/dev/null <<'EOF'
+[Unit]
+Description=Check that the TRUF.NETWORK node is moving
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/tn-watch.sh
+EOF
+sudo tee /etc/systemd/system/tn-watch.timer >/dev/null <<'EOF'
+[Unit]
+Description=Run the TRUF.NETWORK node check every ten minutes
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now tn-watch.timer
+```
+
+A failed run shows in `systemctl --failed` and in `journalctl -t tn-watch`. Point your own alerting at either one, for example a mail or chat message from a monitoring tool you already run. Start the timer only after the first sync, because the RPC does not answer while the node restores a snapshot.
+
+Also alert when the disk is more than 80 percent full, and when `kwild` restarts on its own.
+
+### Logs
+
+`kwild` writes to the terminal and to `kwild.log` in the node directory. Under systemd, use `journalctl -u kwild`. For a Docker database, use `docker logs tn-postgres`. For one on the machine, use `sudo journalctl -u postgresql`.
+
+## Backups and snapshots
+
+A node can rebuild itself from the network, so a backup is for speed and for your node's identity, not for safety of the chain.
+
+| What | Why | How |
+|---|---|---|
+| `nodekey.json` | Keeps the node's identity if you rebuild it. | Copy it to storage only you control. Never share it. |
+| `config.toml` and `genesis.json` | Keep your settings. | Copy them with the key. |
+| The PostgreSQL data | Saves hours of sync after a disk failure. | Take a disk snapshot, or use `pg_dump`, `pgBackRest` or your cloud's tooling. |
+
+Take a backup of the node directory before every upgrade:
+
+```bash
+cp -a ~/tn-mainnet ~/tn-mainnet.bak.$(date +%Y%m%d_%H%M%S)
+```
+
+If you lose the data and have no backup, start a fresh node. State sync gets it to the tip again.
+
+### Serving snapshots
+
+A node can serve snapshots to other nodes. Set `enable = true` under `[snapshots]`. A snapshot is taken every `recurring_height` blocks and the node keeps `max_snapshots` of them. Snapshots use `pg_dump`, so it must be version 16 on the machine that runs `kwild`. Serving snapshots uses disk and CPU, so leave it off unless you need it.
+
+## Troubleshooting
+
+| Symptom | Likely cause and fix |
+|---|---|
+| `kwild` refuses to start and mentions `pg_dump` or `psql` | The client tools on your `PATH` are not version 16. Load `~/tn/env.sh`, or add `/usr/lib/postgresql/16/bin` to the service's `PATH`, then check `pg_dump --version`. |
+| `dial unix ... connect: connection refused` or `no such file` from `kwild admin` | The node is still starting or restoring, which is normal. Or you moved the admin socket and did not pass `-s`. |
+| The RPC does not answer during the first sync | Normal while the node replays blocks. Wait. Do not restart it. |
+| The node exits during sync | Start it again with the same command. If it is still running, leave it alone. |
+| `peer id mismatch` in the log | A bootnode ID is wrong. Use the `--p2p.bootnodes` value from the quickstart exactly. |
+| No peers, or `Failed to get peers ... stream reset` | Often a VPN or firewall. Check outbound access, and try without the VPN. |
+| `AppHash mismatch, halting the node` | Your release is too old for a block. See [if your node stopped at a block](/node-upgrade#if-your-node-stopped-at-a-block). |
+| `password authentication failed for user "kwild"` | The password in `config.toml` does not match the database. Set it again with `ALTER ROLE kwild PASSWORD '...'` and put the same value under `[db]`. |
+| An error about a missing privilege or the `kwild` role | The roles script did not run, or ran before an upgrade. Run it again. |
+| The SDK says `connection refused` | Nothing listens at `TN_NODE_URL`. Check that the node runs and that the RPC `listen` address matches. |
+| The SDK returns empty results | The node is not synced yet. Wait for `syncing` to be `false`. |
+| The disk fills up | Grow the disk, or turn on `tn_vacuum`. |
+| Port 5432, 8484 or 6600 is in use | Another program has it. Change the port on one side and in `config.toml`. Do not stop a service you did not start. |
+
+If a node will not recover, [reset it](#reset-a-node).
+
+## Reset a node
+
+A reset keeps your node's identity and clears the chain data. Use it for a corrupted database, for a new network genesis announced on a release page, or to start sync again. These commands delete the node's data for good, so check the names against your own setup first.
+
+<Steps>
+  <Step title="Stop the node and keep its key">
+    ```bash
+    sudo systemctl stop kwild 2>/dev/null; pkill -x kwild
+    mkdir -p ~/tn/keep && cp -p ~/tn-mainnet/nodekey.json ~/tn/keep/
+    ```
+  </Step>
+
+  <Step title="Remove the database and the node directory">
+    For PostgreSQL on the machine:
+
+    ```bash
+    cd /tmp && sudo -u postgres dropdb kwild
+    rm -rf ~/tn-mainnet
+    ```
+
+    For PostgreSQL in Docker:
+
+    ```bash
+    docker rm -f tn-postgres && docker volume rm tn-pgdata
+    rm -rf ~/tn-mainnet
+    ```
+  </Step>
+
+  <Step title="Set up again">
+    Run the database block (Docker only) and the roles script from [PostgreSQL](#database-roles), then the configuration step of the [node quickstart](/node/quickstart) for your network.
+  </Step>
+
+  <Step title="Put the key back and start">
+    ```bash
+    cp -p ~/tn/keep/nodekey.json ~/tn-mainnet/nodekey.json
+    sudo systemctl start kwild
+    ```
+
+    Skip the first line to start with a fresh identity. If you did not set up a service, use the start block from the quickstart instead.
+  </Step>
+</Steps>
+
+## Next
+
+- [Upgrade a node](/node-upgrade)
+- [Set up the SDK](/sdk/setup)
+- [Fact sheet](/reference/fact-sheet#networks-and-endpoints) for chain IDs and endpoints
+- Help: the [Discord community](https://discord.com/invite/5AMCBYxfW4)
+
+The [node source and issue tracker](https://github.com/trufnetwork/node) are public if you want to report a problem.
