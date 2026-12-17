@@ -30,6 +30,16 @@ The values below come from the [fact sheet](/reference/fact-sheet#networks-and-e
     | USDC token held by the USDC bridge (6 decimals) | Ethereum | `0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48` | [Etherscan](https://etherscan.io/token/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48) |
 
     Bridges move tokens between Ethereum and TRUF.NETWORK. See [Bridge tokens](/sdk/bridging) for how to use them.
+
+    ### Attestation signer
+
+    Attestations are signed by the node leading the network. A contract that verifies them checks the signature against this address.
+
+    | Leader node key | Signing address |
+    | --- | --- |
+    | `0373a2fc68cc26fc37b0a5cf1fb800140f986a9fdffd47b5673255789fe2644d52` | `0xe89EB212c4dBce9576DeC2cf079d7e4580A60A91` |
+
+    On 2026-12-17 a mainnet attestation from block 3388829 verified against this address with the [evm-contracts](https://github.com/trufnetwork/evm-contracts) library. The leader has changed before, so a consumer contract should let its owner update the address it trusts. See [Attestations](/sdk/attestations).
   </Tab>
   <Tab title="Testnet">
     ### Connect
@@ -53,5 +63,13 @@ The values below come from the [fact sheet](/reference/fact-sheet#networks-and-e
     | TT2 bridge, node name `hoodi_tt2` | Hoodi | `0x80D9B3b6941367917816d36748C88B303f7F1415` | [Hoodi Etherscan](https://hoodi.etherscan.io/address/0x80D9B3b6941367917816d36748C88B303f7F1415) |
 
     The `hoodi_tt` bridge takes the fee token on testnet. The `hoodi_tt2` bridge takes the token that backs market orders. See [Bridge tokens](/sdk/bridging) for how to use them.
+
+    ### Attestation signer
+
+    | Leader node key | Signing address |
+    | --- | --- |
+    | `0368d4f915451a5c58782b804c49cc784bfcd2866e8f6c21799e3577f2441a5799` | `0x231ea6C42aD77036237EF1C6398b76D0afc7Fd9e` |
+
+    On 2026-12-17 a testnet attestation from block 16227023 verified against this address with the [evm-contracts](https://github.com/trufnetwork/evm-contracts) library.
   </Tab>
 </Tabs>
