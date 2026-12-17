@@ -21,6 +21,8 @@ API_BASE = "https://api.trufscan.io"
 V1_PREFIX = "/{network}/v1"
 # Not part of the public API: an indexing health job and the catch-all that rejects unknown networks.
 EXCLUDED = {("post", "/bridge/monitor"), ("get", "/{path}")}
+# Left out while the API is a private beta with no way to get a key.
+EXCLUDED_NAMESPACES = {"credentials"}
 # Readable without a key.
 OPEN_NAMESPACES = {"health", "capabilities"}
 # Always answers: it is how clients learn which namespaces are live.
@@ -52,6 +54,8 @@ def main(swagger_path):
             continue
         short = path[len(V1_PREFIX):]
         namespace = short.split("/")[1]
+        if namespace in EXCLUDED_NAMESPACES:
+            continue
         kept = {}
         for method, op in ops.items():
             if (method, short) in EXCLUDED:
