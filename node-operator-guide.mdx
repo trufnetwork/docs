@@ -45,6 +45,15 @@ The first sync is the heaviest part. It downloads a snapshot, loads it into Post
 
 The default P2P port is 6600. The mainnet bootnodes listen on 26656, so do not copy their port into your own `p2p.listen`.
 
+To accept peers on Ubuntu with `ufw` turned on, allow the P2P port and check the rules. Keep 5432 and 8484 closed to the internet.
+
+```bash
+sudo ufw allow 6600/tcp comment 'kwild p2p'
+sudo ufw status numbered
+```
+
+If your hosting provider has its own firewall, allow TCP 6600 there too. When other nodes cannot reach your P2P port, they stop dialing your node after repeated failures and block it for an hour, so your node ends up with fewer peers.
+
 ## Install
 
 The [node quickstart](/node/quickstart) has every command for Ubuntu and macOS, for mainnet and testnet. In short:
