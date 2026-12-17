@@ -262,7 +262,11 @@
       "destination": "/"
     },
     {
-      "source": "/api-reference/:slug*",
+      "source": "/api-reference/introduction",
+      "destination": "/api/overview"
+    },
+    {
+      "source": "/api-reference/endpoint/:slug*",
       "destination": "/api/overview"
     },
     {
