@@ -26,12 +26,11 @@ You can run PostgreSQL on the machine itself (Ubuntu) or in Docker (macOS, or an
 
 | Resource | Plan for |
 |---|---|
-| CPU | 2 vCPU or more |
-| Memory | 8 GB. The node's own Docker limits add up to 4.5 GB, and the AWS deployment guide in the node repository names 4 GB (a `t3.medium`) as its minimum. Leave room for the operating system and the restore. |
-| Disk | A 100 GB SSD. The database was 22 GB right after one mainnet snapshot restore and it grows with the chain. That same AWS guide names 30 GB as a minimum, which leaves little room. |
-| Network | A stable connection. Inbound TCP on 6600 is optional but helps the network. |
+| CPU | 4 vCPU |
+| Memory | 8 GB |
+| Disk | A 100 GB SSD |
 
-These figures come from one test machine and from the node repository's guides. The project does not publish tested minimums, so watch your own memory and disk during the first sync and size up if you need to.
+These figures match a mainnet node in production on Ubuntu 24.04 with 4 vCPU, 8 GB of memory and a 150 GB disk. At block 3.2 million its PostgreSQL data took 25 GB and the node's own directory 2.4 GB. `kwild` used about 1.3 GB of memory and PostgreSQL under 0.5 GB, and the rest went to the file cache. The database grows with the chain, so leave room and watch your disk.
 
 The first sync is the heaviest part. It downloads a snapshot, loads it into PostgreSQL, then replays every block since the snapshot. The mainnet snapshot was a little over 3 GB in one run and the testnet snapshot under 1 GB. One mainnet test run took about five hours in total.
 

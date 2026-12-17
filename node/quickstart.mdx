@@ -15,7 +15,7 @@ A node follows one network, and the database on the machine holds one network. U
 
 - A fresh Ubuntu 22.04 or 24.04 machine (x86-64 or arm64), or a Mac (Intel or Apple silicon) with an admin password.
 - A user that can run `sudo` on Ubuntu.
-- 8 GB of memory and a 100 GB SSD. The database was 22 GB right after a mainnet snapshot restore in one test run and keeps growing. See [hardware](/node-operator-guide#hardware) for what these numbers rest on.
+- 4 vCPU, 8 GB of memory and a 100 GB SSD. A mainnet node held about 27 GB of data at block 3.2 million, and the database keeps growing. See [hardware](/node-operator-guide#hardware).
 - An open outbound connection. To accept peers, also allow inbound TCP on port 6600.
 - A few hours for the first mainnet sync. Plan for less on testnet.
 
