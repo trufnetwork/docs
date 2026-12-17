@@ -9,13 +9,14 @@ each operation taken from the live capabilities endpoint.
 Usage: python3 scripts/build-openapi.py path/to/swagger.json
 """
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import urllib.request
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "api" / "openapi.json"
+OUT = Path(os.environ.get("OPENAPI_OUT") or Path(__file__).resolve().parent.parent / "api" / "openapi.json")
 API_BASE = "https://api.trufscan.io"
 V1_PREFIX = "/{network}/v1"
 # Not part of the public API: an indexing health job and the catch-all that rejects unknown networks.
