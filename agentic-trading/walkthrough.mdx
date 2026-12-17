@@ -84,7 +84,28 @@ The panel says **Working** while the agent gets on with a phase, **Long wait** d
   <Step title="Tools" icon="wrench">
     The agent installs the node software, Docker and Go.
 
-    **Your part.** The Postgres 16 client needs your admin password, so the panel stops with **Waiting on you** and the install command for your computer. Paste it into your own terminal and tell the agent when it finishes. The node refuses to start with any other Postgres version, which is why the agent asks for this one.
+    **Your part.** The Postgres 16 client needs your admin password, so the panel stops with **Waiting on you**. Paste the commands for your computer into your own terminal, then tell the agent they finished. The node refuses to start with any other Postgres version, which is why it has to be 16.
+
+    <CodeGroup>
+
+    ```bash Linux
+    sudo apt-get install -y postgresql-common
+    sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+    sudo apt-get install -y postgresql-client-16
+    ```
+
+    ```bash macOS
+    brew install postgresql@16
+    echo 'export PATH="$(brew --prefix postgresql@16)/bin:$PATH"' >> ~/.zprofile
+    ```
+
+    ```powershell Windows (PowerShell)
+    wsl -u root -- bash -c "apt-get install -y postgresql-common && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && apt-get install -y postgresql-client-16"
+    ```
+
+    </CodeGroup>
+
+    The node does not run on Windows directly, so on Windows the agent works inside WSL, the Linux that runs within Windows. The Windows command installs the client there.
   </Step>
 
   <Step title="Postgres" icon="database">
