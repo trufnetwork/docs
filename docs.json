@@ -69,6 +69,13 @@
             ]
           },
           {
+            "group": "Agentic trading",
+            "pages": [
+              "agentic-trading/overview",
+              "agentic-trading/walkthrough"
+            ]
+          },
+          {
             "group": "Trading protocol",
             "pages": [
               "trading/overview",
@@ -85,13 +92,6 @@
               "rewards/calculation",
               "rewards/calculator",
               "rewards/bots"
-            ]
-          },
-          {
-            "group": "Agentic trading",
-            "pages": [
-              "agentic-trading/overview",
-              "agentic-trading/walkthrough"
             ]
           },
           {
