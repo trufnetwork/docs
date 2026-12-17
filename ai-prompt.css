@@ -20,6 +20,16 @@
 @media (max-width: 1023px) {
   #truf-ai-btn { bottom: 88px; right: 14px; }
 }
+#truf-ai-btn.truf-ai-inline {
+  position: static;
+  margin-right: 8px;
+  padding: 0 12px;
+  height: 32px;
+  border-radius: 6px;
+  font-size: 14px;
+  box-shadow: none;
+  white-space: nowrap;
+}
 
 #truf-ai-overlay {
   position: fixed;
