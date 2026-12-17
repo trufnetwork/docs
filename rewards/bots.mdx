@@ -1,8 +1,55 @@
 ---
 title: "Bots"
-description: "This page is being written."
+description: "Open-source bots that quote on TRUF.NETWORK markets, and how to configure them so their orders can qualify for liquidity rewards."
 ---
 
-{/* stub: #146 */}
+Two open-source bots can place orders for you. Neither is built around the reward rules, so their default settings do not reliably produce qualifying pairs. This page says what to configure. Before you rely on either, check your result after the first settlement with `get_participant_reward_history`, as described on [Calculation](/rewards/calculation#check-your-own-rewards).
 
-<Note>This page is being written.</Note>
+Both bots quote a bid and an ask **per outcome**, from that outcome's own order book. The network rewards something more specific: a sell on one outcome paired with a buy on the other at exactly 100 minus the sell price, at equal size, on both sides ([rules](/rewards/overview#what-a-qualifying-pair-is)). Your configuration has to make the bot's YES and NO quotes line up that way.
+
+Links below are pinned to the commits reviewed on 2026-12-17.
+
+## Liquidity provider bot
+
+[truflation/liquidity-provider-bot](https://github.com/truflation/liquidity-provider-bot) places a bid and an ask around the midpoint of each configured market, inside bounds set as a fraction of the midpoint.
+
+What its defaults do:
+
+- `bounds_pct` is 0.15 in code and 0.10 in the example config ([config.py](https://github.com/truflation/liquidity-provider-bot/blob/89f8310aaae775e31e285800d40f931bad50ca0e/lp_bot/config.py#L19), [config.example.yaml](https://github.com/truflation/liquidity-provider-bot/blob/89f8310aaae775e31e285800d40f931bad50ca0e/config.example.yaml#L132-L133)). The bounds are the midpoint times that fraction ([code](https://github.com/truflation/liquidity-provider-bot/blob/89f8310aaae775e31e285800d40f931bad50ca0e/lp_bot/config.py#L59-L72)). At a 50 cent midpoint, 0.10 allows quotes 5 cents away and 0.15 allows 7.5 cents. The network only counts prices strictly within 4 cents there, so quotes at the bounds earn nothing.
+- `alpha` (0.30) places quotes between the current best prices and the bounds, never inside the best prices ([pricing.py](https://github.com/truflation/liquidity-provider-bot/blob/89f8310aaae775e31e285800d40f931bad50ca0e/lp_bot/pricing.py#L40-L76)). On a wide book, that can put every quote outside the reward spread.
+- With `outcome_mode: "both"`, the NO quotes are worked out from the NO book on its own, so they are not forced to be 100 minus the YES quotes ([bot.py](https://github.com/truflation/liquidity-provider-bot/blob/89f8310aaae775e31e285800d40f931bad50ca0e/lp_bot/bot.py#L1631-L1639)).
+- When it has no shares to sell, the bot's ask path splits a pair and then sells the YES leg at the split price ([bot.py](https://github.com/truflation/liquidity-provider-bot/blob/89f8310aaae775e31e285800d40f931bad50ca0e/lp_bot/bot.py#L1378-L1406)). A YES sell and a NO sell that add up to 100 burn against each other, so this leg does not stay on the book ([matching](/trading/orders#matching)).
+
+To give it a chance of earning, configure:
+
+| Setting | Value | Why |
+|---|---|---|
+| `outcome_mode` | `"both"` | You need sell YES pairs and sell NO pairs |
+| `bounds_pct` | Below (spread minus 1) divided by the midpoint. At a 50 cent midpoint with a 5 cent spread, 0.08 or less. | Keeps every quote strictly inside the reward spread |
+| `alpha` | 0 | Quotes at the best prices instead of moving toward the bounds |
+| `order_dollar_amount` | Leave unset | Dollar sizing gives the legs different share counts, which breaks pairs |
+| `default_order_amount`, `min_order_size` | The same share count on every leg | Pairs need equal sizes |
+| `initial_mint_pairs` | Enough pairs for every ask | Asks are then sold from held shares instead of the split path above |
+
+Even with these settings, a pair only qualifies when the bot's NO bid is exactly 100 minus its YES ask, and its NO ask exactly 100 minus its YES bid. Check the bot's placed prices against the [calculator](/rewards/calculator) before leaving it to run.
+
+## Market maker bot
+
+[truflation/market-maker-bot](https://github.com/truflation/market-maker-bot) prices quotes with an Avellaneda-Stoikov model, which sets spreads from volatility, inventory and depth. Its model quotes are not built to be complementary pairs.
+
+It also has a fixed quoting mode, `order_override`, which replaces the model with a list of buy and sell orders placed a set percentage away from the outcome's midpoint ([bot.py](https://github.com/truflation/market-maker-bot/blob/706752a2f355fe2335bb265e7b87156773f03d55/src/market_maker_bot/bot.py#L486-L530), [config.example.yaml](https://github.com/truflation/market-maker-bot/blob/706752a2f355fe2335bb265e7b87156773f03d55/config.example.yaml#L186-L190)). This is the closer fit for rewards. Configure:
+
+| Setting | Value | Why |
+|---|---|---|
+| `outcome_mode` (per market) | `"both"` | Quotes YES and NO, so both kinds of pair can form |
+| `avellaneda.order_override` | One `buy` and one `sell` entry with the same percentage and the same amount, for example `["buy", 4.0, 100]` and `["sell", 4.0, 100]` | Equal sizes, and both legs the same distance from the midpoint |
+| Percentage | Small enough that midpoint times percentage is under the spread. At a 50 cent midpoint, 4% puts quotes 2 cents away. | Keeps the legs strictly inside the spread |
+| `initial_mint_pairs` (per market) | Enough pairs for every sell | `order_override` sells come from shares you already hold |
+
+The override prices are a percentage of each outcome's own midpoint, rounded down ([bot.py](https://github.com/truflation/market-maker-bot/blob/706752a2f355fe2335bb265e7b87156773f03d55/src/market_maker_bot/bot.py#L519-L522)). The YES and NO quotes are exact complements when both midpoints are 50 cents. Away from 50 they usually are not: at a 60 cent YES midpoint and 4%, the YES bid is 57 and the NO ask is 41, which add up to 98, not 100. Watch the midpoint and check the placed prices.
+
+`order_override` is skipped on markets priced from a stream (`fair_model`) ([bot.py](https://github.com/truflation/market-maker-bot/blob/706752a2f355fe2335bb265e7b87156773f03d55/src/market_maker_bot/bot.py#L3831-L3839)).
+
+## Your own bot
+
+Any client that can call the [order actions](/trading/orders) can quote for rewards. The simplest qualifying layout is four orders around the midpoint: a split, a YES bid, a YES ask and a NO bid, as in [Building the pairs](/rewards/overview#building-the-pairs). Re-read the book each sampling interval and rebuild any pair that has been filled.

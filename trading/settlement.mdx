@@ -1,8 +1,81 @@
 ---
 title: "Settlement"
-description: "This page is being written."
+description: "How a TRUF.NETWORK market is resolved from a signed attestation, how shares are redeemed, and what happens to open orders and INVALID outcomes."
 ---
 
-{/* stub: #145 */}
+A market settles from an **attestation**: a capture of the market's query against the stream, frozen on-chain and then signed. Settlement reads the outcome from that signed capture and pays everyone in the same transaction. Nobody decides the outcome by hand.
 
-<Note>This page is being written.</Note>
+## Step by step
+
+### 1. Trading stops at the settle time
+
+From the first block whose time is at or after the market's settle time, buy, sell and split orders are refused ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L314-L317)). Open orders stay on the book and can still be cancelled.
+
+### 2. An attestation is requested
+
+`request_attestation` runs the market's query and stores its result in the block it lands in. Anyone can call it. On mainnet it costs 40 \$TRUF, paid to the block leader ([mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.prod.sql#L17-L80)). A validator then signs the stored result in a later block.
+
+You usually do not need to request one yourself. The network's settlement extension does it: the node leading the network checks every 5 minutes for markets past their settle time. If a market has no capture yet, it requests one, on every check for the first hour after the settle time and then once an hour ([tn_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_settlement/README.md#L46-L66), [schedule](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/041-settlement-config-actions.sql#L15-L25)). On 2026-12-17, `get_settlement_config` returned enabled, every 5 minutes, up to 1000 markets per run, on both mainnet and testnet.
+
+### 3. The right capture is chosen
+
+A market can have more than one capture. Settlement uses the **earliest signed capture taken at or after the settle time** ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2857-L2891)):
+
+- A capture taken before the settle time never settles the market, even if it is signed.
+- If a capture taken in time exists but is not signed yet, `settle_market` fails with "Attestation not yet signed" and can be retried.
+- If every capture was taken too early, a new one must be requested.
+
+### 4. Anyone settles
+
+`settle_market($query_id)` is open to everyone ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2702-L2706)). The settlement extension calls it for you when a usable capture exists. Before paying anyone, it checks the market's books ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2752-L2810)):
+
+- The market must have as many YES shares as NO shares.
+- The bridge vault must hold at least what all open markets on that bridge owe.
+
+If either check fails, the market stays unsettled and nothing is paid.
+
+### 5. The outcome is read
+
+| Market action | Possible outcomes | Source |
+|---|---|---|
+| v2 outcome actions (`index_change_in_range_v2`, `price_above_threshold_v2`, `price_below_threshold_v2`, `value_in_range_v2`) | YES, NO or INVALID | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2942-L2970) |
+| Earlier binary actions | YES or NO | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2971-L2980) |
+
+See [Markets](/trading/markets#market-types) for what each action asks and when a v2 action answers INVALID.
+
+## Payouts when YES or NO wins
+
+Everything below happens inside the settlement transaction ([process_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L318-L410)).
+
+| Position | Paid per share | Source |
+|---|---|---|
+| Winning shares you hold | 0.98 units of collateral | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L375-L377) |
+| Winning shares listed in a sell order | 0.98, the same as held shares. They are redeemed, not sold. | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L347-L359) |
+| Losing shares, held or listed | Nothing | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L363-L369) |
+| Open buy orders, either outcome | Refund of the locked collateral: amount times the bid price | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L378-L379) |
+
+The 0.02 per winning share kept back is the settlement fee. It is shared out in the same transaction, as [Fees](/trading/fees) explains. Payouts go straight to your wallet's balance on the market's bridge.
+
+Example: you hold 100 YES, have 50 more YES listed at 70 cents, and have an open bid for 20 NO at 25 cents. YES wins. You receive 150 × 0.98 = 147 for the YES shares, plus 20 × 0.25 = 5 back from the NO bid, a total of 152 units.
+
+## INVALID outcomes
+
+A v2 market resolves INVALID when its data never arrived in time, or when the question cannot be answered, such as a percentage change from a prior value of zero. Then nobody wins ([process_invalid_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/063-outcome-attestation-actions.sql#L644-L725)):
+
+| Position | Paid per share |
+|---|---|
+| Every share, YES or NO, held or listed | 0.50 units of collateral |
+| Open buy orders | Refund of the locked collateral |
+
+No fee is taken, so the data provider, validators and liquidity providers get nothing from an INVALID market, and its liquidity reward samples are deleted. The market is marked settled with no winning outcome ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2952-L2963)).
+
+A pair of one YES and one NO share pays 0.50 + 0.50 = 1.00, exactly the collateral that backs it.
+
+## Open orders at settlement
+
+You do not need to cancel anything before settlement. Every open order is closed by the settlement transaction:
+
+- Buy orders are refunded at their own price, whatever the outcome.
+- Sell orders are treated as the shares they hold: 0.98 if they win, nothing if they lose, 0.50 if the market is INVALID.
+
+After settlement, every position in the market is deleted and the market accepts no further actions ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L397-L405)).

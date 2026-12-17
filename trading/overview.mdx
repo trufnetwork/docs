@@ -1,8 +1,50 @@
 ---
 title: "Overview"
-description: "This page is being written."
+description: "How a TRUF.NETWORK prediction market works, from creation to payout."
 ---
 
-{/* stub: #145 */}
+A TRUF.NETWORK market asks a yes or no question about a data stream at a set time. Traders buy and sell YES and NO shares on an order book that runs inside the network itself. After the set time, a signed attestation of the stream answers the question, and the market pays out from the collateral it holds.
 
-<Note>This page is being written.</Note>
+Every rule on these pages comes from the network's code in [trufnetwork/node](https://github.com/trufnetwork/node). The key numbers, with links to their source lines, are on the [fact sheet](/reference/fact-sheet).
+
+## End to end
+
+```mermaid
+flowchart LR
+    A[Create market<br/>2 TRUF fee] --> B[Trading<br/>buy, sell, split]
+    B --> C[Settle time reached<br/>new orders stop]
+    C --> D[Attestation<br/>requested and signed]
+    D --> E[Anyone calls<br/>settle_market]
+    E --> F{Outcome}
+    F -->|YES or NO| G[Winning shares paid 0.98<br/>2% fee shared out]
+    F -->|INVALID| H[Every share paid 0.50<br/>no fee]
+```
+
+1. **Create.** Anyone can open a market by naming a stream, a question about it, a settle time and the collateral token. It costs 2 \$TRUF. See [Markets](/trading/markets).
+2. **Trade.** Prices run from 1 to 99 cents. One YES share plus one NO share is always backed by one unit of collateral. You can buy, sell, or split collateral into a pair. See [Orders](/trading/orders).
+3. **Stop.** Once block time reaches the settle time, no new buy, sell or split orders are accepted. Open orders can still be cancelled until the market settles.
+4. **Attest and settle.** A signed attestation of the stream, taken at or after the settle time, decides the outcome. Anyone can then call `settle_market`. See [Settlement](/trading/settlement).
+5. **Pay out.** Each winning share is paid 0.98 units of collateral. The 2% kept back is shared between liquidity providers, the data provider and validators. See [Fees](/trading/fees).
+
+## Units
+
+Prices are whole cents. "\$1.00" always means one unit of the market's collateral: 1 USDC on a USDC market, or 1 \$TRUF on a \$TRUF market ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L30-L38)).
+
+## Liquidity providers
+
+Most of every market's fee goes to liquidity providers: traders who keep matched, two-sided orders close to the midpoint while the market is open. The network checks the book every 50 blocks and pays them at settlement. See [Liquidity rewards](/rewards/overview).
+
+<Columns cols={2}>
+  <Card title="Markets" icon="chart-line" href="/trading/markets">
+    Market types, creation, collateral and states.
+  </Card>
+  <Card title="Orders" icon="list" href="/trading/orders">
+    Buy, sell and split orders, and how they match.
+  </Card>
+  <Card title="Settlement" icon="gavel" href="/trading/settlement">
+    Attestations, redemption and INVALID outcomes.
+  </Card>
+  <Card title="Fees" icon="percent" href="/trading/fees">
+    The 2% settlement fee and how it is split.
+  </Card>
+</Columns>
