@@ -3,7 +3,44 @@ title: "Upgrade a node"
 description: "How to check whether a release is required, upgrade a node in place, verify it, roll back, and recover a node that stopped at a block."
 ---
 
-An in-place upgrade replaces the `kwild` program and keeps your data. It is the usual way to upgrade. This page shows how to tell whether a release is required, how to install it, how to check it, and how to go back.
+An in-place upgrade replaces the `kwild` program and keeps your data. It is the usual way to upgrade. This page shows how to find your node's files, tell whether your node is behind or a release is required, install the release, check it, and go back.
+
+The steps work for a node set up with the [node quickstart](/node/quickstart) and for older setups, such as one installed from the `truf-node-operator` repository with `kwild` in `/usr/local/bin` and a systemd service.
+
+## Find your node
+
+Run this first, in the same terminal you use for the rest of the page. It reads the running `kwild` process, or the `kwild` systemd service if the process is not up, and sets three variables the later blocks use.
+
+```bash
+PID=$(pgrep -f 'kwild start' | head -1)
+ARGS=$( [ -n "$PID" ] && ps -o args= -p "$PID" || systemctl show kwild -p ExecStart --value 2>/dev/null | sed -n 's/.*argv\[\]=\([^;]*\);.*/\1/p')
+KWILD_BIN=$(echo "$ARGS" | awk '{print $1}')
+case "$KWILD_BIN" in /*) ;; *) KWILD_BIN=$(command -v "${KWILD_BIN:-kwild}") ;; esac
+NODE_ROOT=$(echo "$ARGS" | grep -oE '(--root|-r)[ =][^ ]+' | sed -E 's/^(--root|-r)[ =]//')
+NODE_ROOT=${NODE_ROOT:-$HOME/.kwild}
+if [ -w "$KWILD_BIN" ] && [ -w "$NODE_ROOT" ]; then SUDO=; else SUDO=sudo; fi
+echo "program: $KWILD_BIN"; echo "node directory: $NODE_ROOT"; "$KWILD_BIN" version | sed -n 2p
+```
+
+It prints where the program and the node directory are, and the release the program reports. If `program:` is empty, no `kwild` is running and none is set up as a service named `kwild`. Set the two variables by hand, for example `KWILD_BIN=/usr/local/bin/kwild` and `NODE_ROOT=/root/truf-node-operator/my-node-config`, then run the last two lines again.
+
+## Is your node behind
+
+Compare your node's height with the network's. Use `testnet` in place of `mainnet` in the URL for a testnet node.
+
+```bash
+LOCAL=$(curl -s http://127.0.0.1:8484/api/v1/health | jq '.services.user.block_height')
+NET=$(curl -s https://api.trufscan.io/mainnet/v1/health | jq '.data.block_height')
+echo "your node: $LOCAL  network: $NET  behind by: $((NET - LOCAL)) blocks"
+```
+
+A healthy node is a few blocks behind at most. If it is far behind and the gap grows each time you run the command, check how often the service has restarted:
+
+```bash
+systemctl show kwild -p NRestarts -p ActiveEnterTimestamp
+```
+
+A count in the hundreds or thousands means the node stops and the service starts it again, over and over. The usual cause is an old release that stopped at a block, so read [if your node stopped at a block](#if-your-node-stopped-at-a-block) and then upgrade. A node stuck like this can still report `syncing: false`, because that field only says whether it is in its first sync.
 
 ## Is the upgrade required
 
@@ -28,7 +65,7 @@ A release that is required on mainnet is published at least 7 days before its ma
 
 To get notices when a release appears, choose **Watch**, then **Custom**, then **Releases** on the [node repository](https://github.com/trufnetwork/node), or follow its [release feed](https://github.com/trufnetwork/node/releases.atom).
 
-To see which release your node runs, use `kwild version`. Its `Version` line is the release. A binary that prints `0.10.1` was built before releases carried their own version, as v2.6.8 was. If your node runs in Docker Compose, use this:
+To see which release your node runs, use `"$KWILD_BIN" version`, as [Find your node](#find-your-node) does. Its `Version` line is the release. A binary that prints `0.10.1` was built before releases carried their own version, as v2.6.8 was. If your node runs in Docker Compose, use this:
 
 ```bash
 docker compose exec tn-node /app/kwild version
@@ -41,28 +78,27 @@ docker compose exec tn-node /app/kwild version
     An upgrade leaves your data in place. A backup is insurance. Copy the node directory, which holds `config.toml`, `genesis.json` and `nodekey.json`, and take a snapshot or dump of the database if you have a way to. See [backups and snapshots](/node-operator-guide#backups-and-snapshots).
 
     ```bash
-    cp -a ~/tn-mainnet ~/tn-mainnet.bak.$(date +%Y%m%d_%H%M%S)
+    $SUDO cp -a "$NODE_ROOT" "$NODE_ROOT.bak.$(date +%Y%m%d_%H%M%S)"
     ```
 
-    Use `~/tn-testnet` for a testnet node. The copy holds your node's private key, so keep it private too.
+    The copy holds your node's private key, so keep it private too.
   </Step>
 
   <Step title="Install the release">
-    This block downloads the newest release for your machine, keeps a copy of the program you run now, stops the node and puts the new program in place. To pick another release, set `V` to its tag, such as `V=v2.6.9`, in place of the `V=` line. The block works for a node you started by hand and for one that runs under systemd.
+    This block downloads the newest release for your machine, keeps a copy of the program you run now, stops the node and puts the new program in place. It uses the variables from [Find your node](#find-your-node). To pick another release, set `V` to its tag, such as `V=v2.6.9`, in place of the `V=` line. The block works for a node you started by hand and for one that runs under systemd.
 
     ```bash
-    . ~/tn/env.sh
     V=$(curl -fsSL https://api.github.com/repos/trufnetwork/node/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
     OS=$(uname -s | tr A-Z a-z)
     ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-    cd ~/tn
+    mkdir -p ~/tn-upgrade && cd ~/tn-upgrade
     curl -fsSLO "https://github.com/trufnetwork/node/releases/download/$V/tn_${V#v}_${OS}_${ARCH}.tar.gz"
     tar -xzf "tn_${V#v}_${OS}_${ARCH}.tar.gz" kwild
-    ~/tn/kwild version | sed -n 2p
-    cp ~/.local/bin/kwild ~/tn/kwild.previous
+    ./kwild version | sed -n 2p
+    cp "$KWILD_BIN" ~/tn-upgrade/kwild.previous
     sudo systemctl stop kwild 2>/dev/null || pkill -x kwild; sleep 5
-    cp ~/tn/kwild ~/.local/bin/kwild
-    kwild version | sed -n 2p
+    $SUDO cp ~/tn-upgrade/kwild "$KWILD_BIN"
+    "$KWILD_BIN" version | sed -n 2p
     ```
 
     Both version lines show the new release, for example ` Version:	2.6.9`. A binary you build yourself prints the `git describe` version of your clone instead, such as `2.6.8-4-g9e008683`.
@@ -81,24 +117,24 @@ docker compose exec tn-node /app/kwild version
     Some releases change the database roles script. Run it again after every upgrade. It is safe to run again, and it takes a second. The Compose stack runs it for you each time it starts, so skip this step there.
 
     ```bash
-    V=v$(kwild version | awk '/Version:/ {print $2}')
-    curl -fsSL "https://raw.githubusercontent.com/trufnetwork/node/$V/deployments/postgres-roles.sql" -o ~/tn/postgres-roles.sql
-    sudo -u postgres psql -v ON_ERROR_STOP=1 --no-psqlrc < ~/tn/postgres-roles.sql >/dev/null
+    V=v$("$KWILD_BIN" version | awk '/Version:/ {print $2}')
+    curl -fsSL "https://raw.githubusercontent.com/trufnetwork/node/$V/deployments/postgres-roles.sql" -o ~/tn-upgrade/postgres-roles.sql
+    sudo -u postgres psql -v ON_ERROR_STOP=1 --no-psqlrc < ~/tn-upgrade/postgres-roles.sql >/dev/null
     ```
 
-    If your database runs in Docker, use `docker exec -i tn-postgres psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 --no-psqlrc < ~/tn/postgres-roles.sql` in place of the last line.
+    If your database runs in Docker, use `docker exec -i tn-postgres psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 --no-psqlrc < ~/tn-upgrade/postgres-roles.sql` in place of the last line.
 
     Run it with no `pg_repack` session open. If a release adds a second event trigger for `pg_repack`'s copies, a vacuum run copies every table from then on. Read the `tn_vacuum` notes in the [operator guide](/node-operator-guide#optional-extensions) first.
   </Step>
 
   <Step title="Start the node">
     ```bash
-    sudo systemctl start kwild 2>/dev/null || { . ~/tn/env.sh; nohup kwild start --root ~/tn-mainnet > ~/tn-mainnet.out 2>&1 < /dev/null & }
+    sudo systemctl start kwild 2>/dev/null || { nohup $SUDO "$KWILD_BIN" start --root "$NODE_ROOT" > ~/kwild.out 2>&1 < /dev/null & }
     sleep 30
     curl -s http://127.0.0.1:8484/api/v1/health | jq '.healthy, .services.user.syncing, .services.user.block_height'
     ```
 
-    Use `~/tn-testnet` for a testnet node. The node can take a minute to answer. It is caught up when `healthy` is `true`, `syncing` is `false` and the block height rises when you run the command again.
+    The node can take a minute to answer. It is caught up when `healthy` is `true`, `syncing` is `false` and the block height rises when you run the command again.
   </Step>
 
   <Step title="Check the logs">
@@ -106,7 +142,7 @@ docker compose exec tn-node /app/kwild version
 
     ```bash
     sudo journalctl -u kwild -n 50 --no-pager
-    tail -n 50 ~/tn-mainnet/kwild.log
+    $SUDO tail -n 50 "$NODE_ROOT/kwild.log"
     ```
 
     The first command works for a service and the second for any node.
@@ -154,12 +190,12 @@ If the node stops at the same block while `kwild version` prints the required re
 
 ## Roll back
 
-If a new release does not start or misbehaves, put the old program back. The install step kept a copy.
+If a new release does not start or misbehaves, put the old program back. The install step kept a copy. Run [Find your node](#find-your-node) first if this is a new terminal.
 
 ```bash
 sudo systemctl stop kwild 2>/dev/null || pkill -x kwild; sleep 5
-cp ~/tn/kwild.previous ~/.local/bin/kwild
-kwild version | sed -n 2p
+$SUDO cp ~/tn-upgrade/kwild.previous "$KWILD_BIN"
+"$KWILD_BIN" version | sed -n 2p
 ```
 
 Then start the node as in [Upgrade in place](#upgrade-in-place). With Docker Compose, set `TN_NODE_TAG` in `.env` to the old tag, then run `docker compose pull tn-node postgres-roles` and `docker compose up -d`.
@@ -184,6 +220,8 @@ A minor `kwild` release does not need a database upgrade. If the release notes n
 sudo systemctl stop kwild 2>/dev/null || pkill -x kwild; sleep 5
 docker stop tn-postgres && docker rm tn-postgres
 ```
+
+If a systemd service runs the database container, as `tn-postgres.service` does in older setups, stop that service with `sudo systemctl stop tn-postgres` instead, so it does not start the old container again, and change the image tag in its unit file.
 
 Then run the database step from the macOS tab of the [node quickstart](/node/quickstart), with the new image tag in place of `16.8-2`. It starts a container on the existing volume and runs the roles script. Then start the node.
 
