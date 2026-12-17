@@ -1,0 +1,310 @@
+---
+title: "Read stream data"
+description: "Read a stream's records, index values and first record with the JavaScript, Python or Go SDK."
+---
+
+Use the SDKs to read the values a stream has published. You can read the raw records, the same series rebased to an index of 100, and the first record the stream ever had. You can limit every read to a date range. A read sends no transaction, so it needs no funded wallet.
+
+## Before you start
+
+Install the SDK for your language.
+
+<CodeGroup>
+
+```bash JavaScript
+npm install @trufnetwork/sdk-js ethers
+```
+
+```bash Python
+# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
+pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
+```
+
+```bash Go
+# Needs Go 1.25 or later.
+go get github.com/trufnetwork/sdk-go@v0.7.10
+```
+
+</CodeGroup>
+
+On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
+
+The SDKs talk to a TRUF.NETWORK node. Run your own node (see the [node operator guide](/node-operator-guide)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
+
+```bash
+export TN_NODE_URL=http://localhost:8484
+```
+
+If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
+
+### About the signer
+
+The SDK clients require a signing key when you create them, even for reads. A read is not a transaction, so the key never needs funds and nothing is charged. The examples create a throwaway key each run and never save it. If you want a stable identity, read your key from an environment variable. Never put a key in your code.
+
+## Read a stream
+
+Each program below reads the last 24 hours of a mainnet Bitcoin price stream, then the same window as an index, then the first record the stream ever had.
+
+A stream is identified by two values: the data provider (the wallet address that owns the stream) and the stream id.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient, StreamId, EthereumAddress } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+
+// Reads need no funds. A throwaway key satisfies the client and is never saved.
+const wallet = Wallet.createRandom();
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+// Bitcoin price stream on mainnet
+const stream = {
+  streamId: StreamId.fromString("stb1b6c6284481292be9fe984350233d").throw(),
+  dataProvider: EthereumAddress.fromString(
+    "0x7f573e177ee7ec50eb5dee59478285054e4e74e7",
+  ).throw(),
+};
+
+const action = client.loadAction();
+const now = Math.floor(Date.now() / 1000);
+const from = now - 24 * 60 * 60; // the last 24 hours
+
+const { data: records } = await action.getRecord(stream, { from, to: now });
+console.log(`records: ${records.length}`);
+console.log(records.slice(0, 3));
+
+const { data: index } = await action.getIndex(stream, { from, to: now });
+console.log(`index: ${index.length}`);
+console.log(index.slice(0, 3));
+
+const { data: first } = await action.getFirstRecord(stream, { after: 0 });
+console.log("first record:", first);
+```
+
+```python Python
+import os
+import secrets
+import time
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+
+# Reads need no funds. A throwaway key satisfies the client and is never saved.
+client = TNClient(endpoint, secrets.token_hex(32))
+
+# Bitcoin price stream on mainnet
+data_provider = "0x7f573e177ee7ec50eb5dee59478285054e4e74e7"
+stream_id = "stb1b6c6284481292be9fe984350233d"
+
+now = int(time.time())
+date_from = now - 24 * 60 * 60  # the last 24 hours
+
+records = client.get_records(
+    stream_id,
+    data_provider=data_provider,
+    date_from=date_from,
+    date_to=now,
+    use_cache=False,
+).data
+print(f"records: {len(records)}")
+print(records[:3])
+
+index = client.get_index(
+    stream_id,
+    data_provider=data_provider,
+    date_from=date_from,
+    date_to=now,
+    use_cache=False,
+).data
+print(f"index: {len(index)}")
+print(index[:3])
+
+first = client.get_first_record(
+    stream_id, data_provider=data_provider, after_date=0, use_cache=False
+).data
+print("first record:", first)
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+)
+
+const (
+	// Bitcoin price stream on mainnet
+	dataProvider = "0x7f573e177ee7ec50eb5dee59478285054e4e74e7"
+	streamID     = "stb1b6c6284481292be9fe984350233d"
+)
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+
+	// Reads need no funds. A throwaway key satisfies the client and is never saved.
+	key, _, err := crypto.GenerateSecp256k1Key(nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key.(*crypto.Secp256k1PrivateKey)}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	actions, err := client.LoadActions()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	now := int(time.Now().Unix())
+	from := now - 24*60*60 // the last 24 hours
+	input := types.GetRecordInput{
+		DataProvider: dataProvider,
+		StreamId:     streamID,
+		From:         &from,
+		To:           &now,
+	}
+
+	records, err := actions.GetRecord(ctx, input)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("records: %d\n", len(records.Results))
+	for _, r := range records.Results[:3] {
+		fmt.Printf("  %d %s\n", r.EventTime, r.Value.String())
+	}
+
+	index, err := actions.GetIndex(ctx, input)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("index: %d\n", len(index.Results))
+	for _, r := range index.Results[:3] {
+		fmt.Printf("  %d %s\n", r.EventTime, r.Value.String())
+	}
+
+	after := 0
+	first, err := actions.GetFirstRecord(ctx, types.GetFirstRecordInput{
+		DataProvider: dataProvider,
+		StreamId:     streamID,
+		After:        &after,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if len(first.Results) > 0 {
+		fmt.Printf("first record: %d %s\n", first.Results[0].EventTime, first.Results[0].Value.String())
+	}
+}
+```
+
+</CodeGroup>
+
+For Go, run `go mod init example && go mod tidy` in the folder first, then `go run .`.
+
+## Parameters
+
+| Input | JavaScript | Python | Go | Meaning |
+| --- | --- | --- | --- | --- |
+| Stream id | `streamId` (`StreamId`) | `stream_id` (`str`) | `StreamId` (`string`) | The stream's id, such as `stb1b6c6284481292be9fe984350233d`. |
+| Data provider | `dataProvider` (`EthereumAddress`) | `data_provider` (`str`) | `DataProvider` (`string`) | The address that owns the stream. |
+| Start | `from` (`number`) | `date_from` (`int`) | `From` (`*int`) | First time to include, in Unix seconds. |
+| End | `to` (`number`) | `date_to` (`int`) | `To` (`*int`) | Last time to include, in Unix seconds. |
+| Index base time | `baseTime` (`number`) | `base_date` (`int`) | `BaseDate` (`*int`) | Time whose value becomes 100 in `getIndex`. Defaults to the stream's own base time, then to its first record. |
+| Frozen at | `frozenAt` (`number`) | `frozen_at` (`int`) | `FrozenAt` (`*int`) | Read the stream as it was at this time, ignoring later changes. |
+| After | `after` (`number`) | `after_date` (`int`) | `After` (`*int`) | For the first-record read: return the first record after this time. |
+
+All inputs except the stream id and data provider are optional. The calls are `getRecord`, `getIndex` and `getFirstRecord` in JavaScript, `get_records`, `get_index` and `get_first_record` in Python, and `GetRecord`, `GetIndex` and `GetFirstRecord` in Go.
+
+How the range behaves:
+
+- Leave out `from` and `to` to get only the latest value.
+- If no record falls exactly on `from`, the SDK also returns the last record before it, so the series has no gap at the start.
+- In Python, pass `use_cache=False` (or `True`) to get a response object. Read the values from its `.data` field. If you leave `use_cache` out, you get a plain list, but the SDK prints a deprecation warning and will remove that form in the next major version.
+- In Python, `data_provider` is optional, but when you leave it out the SDK uses the address of your own throwaway key. That is almost never the stream you want, so always pass it.
+
+## What you get back
+
+All three programs print the same data. This is a trimmed run against mainnet:
+
+```text JavaScript
+records: 25
+[
+  { eventTime: '1797393620', value: '44798.653066770785000000' },
+  { eventTime: '1797397224', value: '44982.175074748570000000' },
+  { eventTime: '1797400826', value: '44727.492402165360000000' }
+]
+index: 25
+[
+  { eventTime: '1797393620', value: '106.137316343802538037' },
+  { eventTime: '1797397224', value: '106.572118108662654802' },
+  { eventTime: '1797400826', value: '105.968721945234258644' }
+]
+first record: { eventTime: '1704067200', value: '42208.202176186474000000' }
+```
+
+```text Python
+records: 25
+[StreamRecord(EventTime='1797393620', Value=44798.653066770785), StreamRecord(EventTime='1797397224', Value=44982.17507474857), StreamRecord(EventTime='1797400826', Value=44727.49240216536)]
+index: 25
+[StreamRecord(EventTime='1797393620', Value=106.13731634380254), StreamRecord(EventTime='1797397224', Value=106.57211810866265), StreamRecord(EventTime='1797400826', Value=105.96872194523426)]
+first record: EventTime='1704067200' Value=42208.202176186474
+```
+
+```text Go
+records: 25
+  1797393620 44798.653066770785000000
+  1797397224 44982.175074748570000000
+  1797400826 44727.492402165360000000
+index: 25
+  1797393620 106.137316343802538037
+  1797397224 106.572118108662654802
+  1797400826 105.968721945234258644
+first record: 1704067200 42208.202176186474000000
+```
+
+Each record has two fields:
+
+- **Event time.** When the value applies, in Unix seconds. `1797393620` is 16 December 2026, 04:00 UTC.
+- **Value.** The number the stream published. For `getIndex` it is the raw value divided by the value at the base time, times 100. Here the first index value of 106.1 means Bitcoin is 6.1 percent above the stream's base time.
+
+The types differ by language. JavaScript returns both fields as strings, which keeps all 18 decimal places. Go returns the time as an `int` and the value as an exact decimal. Python returns the value as a `float`, so it can lose digits past about 15 significant figures. If you need exact values in Python, read the stream through the JavaScript or Go SDK.
+
+## Common errors
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `Stream not found: data_provider=... stream_id=...` | The data provider and stream id do not match a deployed stream. Both a mistyped id and a wrong provider give this error. In Python it also happens when you leave out `data_provider`. | Check both values. Always pass the provider in Python. |
+| `Chain ID mismatch: tn-v2.1 !== ` (JavaScript) | You passed an empty or wrong `chainId` to a node that expects a specific one. | Use `await NodeTNClient.getDefaultChainId(endpoint)`, as in the example. |
+| `Invalid time range: from time cannot be greater than to time` (JavaScript) | `from` is after `to`. | Swap them. Python and Go do not raise an error here. They return an empty list. |
+| `connect ECONNREFUSED`, or `failed to retrieve the node's health ... connection refused` | Nothing is listening at `TN_NODE_URL`. | Check that your node is running and that the variable holds the right URL. See the [node operator guide](/node-operator-guide). |
+| Empty result with no error | The stream has no records in that range, or the range is before its first record. | Widen the range, or call the first-record read to see where the stream starts. |
+| `Invalid Ethereum address` (JavaScript) | The data provider is not a 42-character hex address. | Pass the full `0x` address. |
+
+## Next
+
+- [Publish stream data](/sdk/publish-streams) to write your own stream.
+- [Permissions](/sdk/permissions) explains who can read and write a stream.
+- The [fact sheet](/reference/fact-sheet) lists networks, chain ids and limits.
+- The SDK sources are on GitHub: [sdk-js](https://github.com/trufnetwork/sdk-js), [sdk-py](https://github.com/trufnetwork/sdk-py) and [sdk-go](https://github.com/trufnetwork/sdk-go).
