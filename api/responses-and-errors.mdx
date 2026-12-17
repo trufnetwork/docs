@@ -211,7 +211,7 @@ Your key carries limits. When a request goes past one, the error says which in `
 | `history_window` | 429 | You asked for data older than your key can read. |
 | `include_breadth` | 403 | You asked for more `include` tokens than your key allows. |
 | `sort` | 403 | The sort order is not allowed on your key. |
-| `wallet_scope` | 403 | You named more wallets than your key allows. |
+| `wallet_scope` | 403 | You named more wallets than your key allows. A key limited to one wallet also gets this from a route that lists wallets when you name none. |
 | `namespace` | 403 | Your key may not use this namespace. |
 | `network` | 403 | Your key may not use this network. |
 
