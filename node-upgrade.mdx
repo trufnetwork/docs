@@ -188,6 +188,59 @@ To recover:
 
 If the node stops at the same block while `kwild version` prints the required release, ask for help in the [Discord community](https://discord.com/invite/5AMCBYxfW4) and paste the log lines. Do not paste `nodekey.json` or `config.toml`.
 
+## If your node is too far behind
+
+Peers keep only recent blocks. A node that has been stopped, or stuck on an old release, for a long time can fall so far behind that no peer still holds the next block it needs. Upgrading does not help then. The log repeats lines like these every minute:
+
+```text
+NODE: block 3215342 not found on peer 16Uiu2HAkvkc...; their best height is 3388449
+CONS: Block sync completed {startHeight=3215342 endHeight=3215341 ...}
+```
+
+The fix is to clear the chain data and let the node restore from a snapshot, as a new node does. Your node keeps its identity and configuration. Run [Find your node](#find-your-node) first, and install the newest release before you start.
+
+<Steps>
+  <Step title="Stop the node and move its chain data aside">
+    This keeps `config.toml`, `genesis.json` and `nodekey.json` and moves everything else in the node directory to a folder next to it. Nothing is deleted yet.
+
+    ```bash
+    sudo systemctl stop kwild 2>/dev/null || pkill -x kwild; sleep 5
+    OLD="$NODE_ROOT.chaindata-old.$(date +%Y%m%d_%H%M%S)"; $SUDO mkdir -p "$OLD"
+    for f in "$NODE_ROOT"/* "$NODE_ROOT"/.[!.]*; do
+      case "$(basename "$f")" in config.toml|genesis.json|nodekey.json) ;; *) [ -e "$f" ] && $SUDO mv "$f" "$OLD"/ ;; esac
+    done
+    $SUDO ls "$NODE_ROOT"
+    ```
+
+    The last line lists only those three files.
+  </Step>
+
+  <Step title="Empty the database">
+    This removes the database's replication slots, drops the `kwild` database and creates it again with the roles script. Download the script for your release first, as in [Run the database roles script again](#upgrade-in-place).
+
+    ```bash
+    cat > ~/tn-upgrade/drop-kwild.sql <<'SQL'
+    SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE database = 'kwild';
+    DROP DATABASE IF EXISTS kwild WITH (FORCE);
+    SQL
+    sudo -u postgres psql -v ON_ERROR_STOP=1 --no-psqlrc < ~/tn-upgrade/drop-kwild.sql
+    sudo -u postgres psql -v ON_ERROR_STOP=1 --no-psqlrc < ~/tn-upgrade/postgres-roles.sql >/dev/null && echo "database recreated"
+    ```
+
+    If your database runs in Docker, use `sudo docker exec -i tn-postgres psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 --no-psqlrc` in place of `sudo -u postgres psql -v ON_ERROR_STOP=1 --no-psqlrc` on both lines.
+  </Step>
+
+  <Step title="Start the node and watch the restore">
+    ```bash
+    sudo systemctl start kwild 2>/dev/null || { nohup $SUDO "$KWILD_BIN" start --root "$NODE_ROOT" > ~/kwild.out 2>&1 < /dev/null & }
+    ```
+
+    With state sync on, the node finds an empty database, downloads a snapshot from its trusted provider, loads it, then syncs blocks to the tip. On mainnet that took a few hours in one test. State sync is on when the `enable` line next to `trusted_providers` in `config.toml` says `true` and `trusted_providers` lists a node. Check with `$SUDO grep -nE -B6 '^trusted_providers' "$NODE_ROOT/config.toml"`. If it is off, the node replays the chain from genesis instead, which takes much longer.
+
+    When the node has caught up, delete the old data with `$SUDO rm -rf "$NODE_ROOT".chaindata-old.*`.
+  </Step>
+</Steps>
+
 ## Roll back
 
 If a new release does not start or misbehaves, put the old program back. The install step kept a copy. Run [Find your node](#find-your-node) first if this is a new terminal.
