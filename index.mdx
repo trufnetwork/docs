@@ -22,13 +22,13 @@ You can explore everything on the network with [Trufscan](https://trufscan.io), 
     A stream is a named series of dated values, such as an inflation index. Providers write records to it and control who can read or compose it. Composed streams combine other streams with weights.
   </Step>
   <Step title="Markets ask a question about a stream">
-    A market asks whether a stream's value will meet a condition by a set time. Each market has two outcomes, YES and NO. A share of the winning outcome is worth one unit of the market's collateral: 1 USDC or 1 \$TRUF.
+    A market asks whether a stream's value meets a condition at a set time. Each market has two outcomes, YES and NO. A share of the winning outcome is worth one unit of the market's collateral: 1 USDC or 1 \$TRUF.
   </Step>
   <Step title="Traders use an on-chain order book">
-    Shares trade between 1¢ and 99¢. You can buy, sell, or split collateral into a matched YES and NO pair. Liquidity providers who keep two-sided orders close to the midpoint earn a share of fees.
+    Shares trade between 1¢ and 99¢. You can buy, sell, or split: a split mints a YES and NO pair, keeps the YES share and offers the NO share for sale. Trading itself has no fee. Liquidity providers who keep matched orders on both sides close to the midpoint [earn most of the settlement fee](/rewards/overview).
   </Step>
   <Step title="Settlement uses attested data">
-    When the market closes, the network attests the stream's value and settles the market from it. Winning shares redeem for one unit of collateral less the trading fee, and the fee is split as the [fact sheet](/reference/fact-sheet) shows.
+    At the settle time, the market's question is answered from the stream and signed by a validator, and the market settles from that signed result. Winning shares redeem for one unit of collateral less the 2% settlement fee, which is split as the [fact sheet](/reference/fact-sheet) shows. If the question cannot be answered, the market resolves as invalid and every share pays half a unit of collateral.
   </Step>
 </Steps>
 
