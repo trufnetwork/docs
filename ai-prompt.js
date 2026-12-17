@@ -48,7 +48,7 @@
   function create() {
     if (document.getElementById('truf-ai-btn')) return;
 
-    button = el('button', { id: 'truf-ai-btn', type: 'button', 'aria-haspopup': 'dialog' }, 'Copy for AI');
+    button = el('button', { id: 'truf-ai-btn', type: 'button', 'aria-haspopup': 'dialog' }, 'For Agents');
 
     overlay = el('div', { id: 'truf-ai-overlay', hidden: '' });
     dialog = el('div', {
@@ -56,7 +56,7 @@
       'aria-labelledby': 'truf-ai-title', tabindex: '-1'
     });
     var head = el('div', { class: 'truf-ai-head' });
-    head.appendChild(el('h2', { id: 'truf-ai-title' }, 'Copy for AI'));
+    head.appendChild(el('h2', { id: 'truf-ai-title' }, 'For Agents'));
     var closeBtn = el('button', { type: 'button', class: 'truf-ai-close', 'aria-label': 'Close' }, '×');
     head.appendChild(closeBtn);
     dialog.appendChild(head);
