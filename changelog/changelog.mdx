@@ -3,90 +3,334 @@ title: "Changelog"
 description: "Summary of changes made to the TRUF.NETWORK project."
 ---
 
-**TRUF.NETWORK Changelog Summary**
+<Update label="December 2026" description="Docs relaunch">
 
-**v1.1.11** (Released on November 19, 2024)
+The docs are relaunched with a new structure. The highlights:
 
-- **Testing Enhancements:** Implemented tests for composed contracts with start dates.
-- **Performance Improvements:** Increased KGW read timeout and synchronized contracts with dynamic weights.
-- **Documentation Updates:** Added SDK section to the documentation.
-- **Bug Fixes:** Resolved issues related to KGW CORS configuration, Docker build failures, and architecture mismatches in KGW binaries.
-- **Logging Enhancements:** Adopted structured logging for better traceability.
-- **Consensus Updates:** Updated Kwil to enhance consensus mechanisms.
+- A [fact sheet](/reference/fact-sheet) that checks every number against its source.
+- [SDK guides](/sdk/overview) in JavaScript, Python and Go.
+- [Trufscan API v1](/api/overview) guides and reference.
+- [Trading](/trading/overview) and [liquidity reward](/rewards/overview) pages.
+- An [agentic trading guide](/agentic-trading/overview).
+- A [node quickstart](/node/quickstart).
+- The [white papers](/white-papers/index), version 1.1, as web pages.
 
-**v1.1.10** (Released on October 9, 2024)
+</Update>
 
-- **State Synchronization:** Enabled StateSync on TN servers and introduced snapshot options for new node synchronization.
-- **Build Optimizations:** Disabled CGO in releases and adjusted gateway configurations for improved stability.
-- **Testing Enhancements:** Added system contract and common contract logic tests.
-- **Observability Improvements:** Integrated journald and Docker logs with Vector, and connected logs/metrics to Grafana Cloud.
-- **Documentation Updates:** Included a status page in the README.
+<Update label="December 2, 2026" description="JavaScript SDK v0.7.21">
 
-**v1.1.9** (Released on September 17, 2024)
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.21). Verifies trades signed as one line of text, and lets apps sign transactions that way.
 
-- **Bug Fixes:** Addressed issues with array element assignments, duplicate date handling in contracts, and test failures.
-- **State Synchronization:** Added StateSync functionality to enhance network reliability.
+</Update>
 
-**v1.1.8** (Released on September 10, 2024)
+<Update label="December 1, 2026" description="Node v2.6.9">
 
-- **Benchmarking Tools:** Introduced a comprehensive benchmark suite with binary and result integration.
-- **Build Enhancements:** Compiled benchmark test binaries and implemented launch templates for benchmarking.
-- **Contract Optimizations:** Improved contract performance and added relevant tests.
-- **Deployment Fixes:** Resolved issues causing testnet downtime.
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.9). An optional upgrade. Apps can read from a node while it takes a snapshot or serves a slow call, and nodes accept transactions signed as one line of text.
 
-**v1.1.7** (Released on August 22, 2024)
+</Update>
 
-- **Domain Support:** Updated configurations to support new domains alongside existing ones.
-- **Documentation Updates:** Revised staging URLs in the README and removed outdated domain configurations.
+<Update label="November 18, 2026" description="JavaScript SDK v0.7.20">
 
-**v1.1.6** (Released on August 15, 2024)
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.20). Adds a client for the Trufscan API v1 that does not need a Kwil connection, and places a verified trade from a browser.
 
-- **Metrics Integration:** Enabled local gateway metrics and integrated observability tools.
-- **Build Enhancements:** Utilized TN-operator genesis files and adjusted release packages naming conventions.
-- **Continuous Integration:** Released TN binaries via GitHub releases and implemented deployment stacks with predefined configurations.
+</Update>
 
-**v1.1.5** (Released on August 7, 2024)
+<Update label="November 17, 2026" description="JavaScript SDK v0.7.19">
 
-- **Code Refactoring:** Refined index change retrieval processes.
-- **Documentation Updates:** Clarified system contract terminology.
-- **Bug Fixes:** Addressed issues related to metadata insertion and database timeouts.
-- **Build Enhancements:** Restored node configurations and replaced in-built database ID generators.
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.19). Creates markets that refund if no print arrives, and documents what an agent key can and cannot do.
 
-**v1.1.4** (Released on July 23, 2024)
+</Update>
 
-- **Build Updates:** Upgraded Kwil-DB to the preview version and resolved deployment issues affecting multiple nodes.
-- **System Contract Fixes:** Addressed timeouts and ensured correct external addresses for TN nodes.
+<Update label="November 17, 2026" description="Go SDK v0.7.10">
 
-**v1.1.3** (Released on July 17, 2024)
+[Release notes](https://github.com/trufnetwork/sdk-go/releases/tag/v0.7.10). Creates markets that refund if no print arrives, and documents what an agent key can and cannot do.
 
-- **Access Control Fixes:** Resolved issues with reading from private composed streams and direct stream calls.
-- **Deployment Enhancements:** Improved resilience of TN-DB Docker services and addressed consensus errors.
-- **Build Updates:** Aligned with stable main versions and fixed build failures due to missing imports.
+</Update>
 
-**v1.1.2** (Released on July 6, 2024)
+<Update label="November 17, 2026" description="Python SDK v0.7.14">
 
-- **Query Enhancements:** Improved data fetching for composed streams and addressed timeout issues.
-- **Metrics Integration:** Enabled local viewing of TN metrics.
-- **Bug Fixes:** Corrected output values and ensured graceful deployment failure handling.
-- **Documentation Updates:** Provided examples for using the indexer to obtain TN metrics.
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.14). Creates markets that refund if no print arrives, and documents what an agent key can and cannot do. Builds the Python bindings as C17 and builds macOS wheels on macOS 15.
 
-**v1.1.0** (Released on June 27, 2024)
+</Update>
 
-- **Permission Controls:** Introduced composition permissions and wallet write access.
-- **System Contracts:** Deployed system contracts and exposed them for data providers.
-- **Documentation Updates:** Removed outdated information from the README.
-- **Performance Improvements:** Enhanced query efficiency and upgraded node sizes.
+<Update label="November 16, 2026" description="Node v2.6.8">
 
-**v1.0.0** (Released on June 12, 2024)
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.8). Sends Telegram alerts when a node stops or runs programs, and refunds a market whose print never arrives. Settlement retries an uncaptured market once an hour.
 
-- **Continuous Integration:** Implemented acceptance tests and created Dockerfiles for streamlined deployments.
-- **Staging Environment:** Provided a staging server with automated deployment on main branch pushes.
-- **Whitelist Extensions:** Added whitelist parameters to primitive schemas and setup configurations.
-- **Gateway Directives:** Integrated gateway directives and improved build caching mechanisms.
-- **Terminology Updates:** Established common terminology and applied it across the TN project.
-- **Contract Enhancements:** Deployed system contracts, initialized stream contracts, and implemented metadata handling.
-- **Access Controls:** Managed stream read access and ownership transfers.
-- **Taxonomy Definitions:** Defined and described taxonomies for composed streams.
-- **Query Optimizations:** Enhanced query mechanisms for dates with available past data.
-- **Documentation Updates:** Added common terminology documents and updated pull request templates.
-- **Continuous Integration:** Ensured compliance with Conventional Commits specifications.
+</Update>
+
+<Update label="November 6, 2026" description="Node v2.6.7">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.7). Adopts fixes to the Kwil decoder and locks.
+
+</Update>
+
+<Update label="November 5, 2026" description="Node v2.6.6">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.6). Runs the node and its database tools without superuser rights, and keeps node keys in the parameter store.
+
+</Update>
+
+<Update label="November 5, 2026" description="Node v2.6.5">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.5). New nodes find the current mainnet bootnodes, and only known hosts can reach the node RPC port. Owners can see what a trading agent key controls.
+
+</Update>
+
+<Update label="November 3, 2026" description="Node v2.6.4">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.4). Order books and balances can be read without signing in. An ask grows only from shares the seller holds.
+
+</Update>
+
+<Update label="October 30, 2026" description="JavaScript SDK v0.7.18">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.18). Reports the outer strike for open-tail quantile forecasts.
+
+</Update>
+
+<Update label="October 30, 2026" description="Go SDK v0.7.9">
+
+[Release notes](https://github.com/trufnetwork/sdk-go/releases/tag/v0.7.9). Reports the outer strike for open-tail quantile forecasts.
+
+</Update>
+
+<Update label="October 30, 2026" description="Python SDK v0.7.13">
+
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.13). Reports the outer strike for open-tail quantile forecasts.
+
+</Update>
+
+<Update label="October 28, 2026" description="JavaScript SDK v0.7.17">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.17). Keeps a TRUF.NETWORK session in wallet browsers.
+
+</Update>
+
+<Update label="October 19, 2026" description="Node v2.6.3">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.3). Claims withdrawals soon after their epoch closes.
+
+</Update>
+
+<Update label="October 16, 2026" description="JavaScript SDK v0.7.16">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.16). Reads how much a market traded in a time window.
+
+</Update>
+
+<Update label="October 16, 2026" description="Python SDK v0.7.12">
+
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.12). Reads how much a market traded in a time window. Checks that the SDK installs and runs on Debian 12.
+
+</Update>
+
+<Update label="October 14, 2026" description="Go SDK v0.7.8">
+
+[Release notes](https://github.com/trufnetwork/sdk-go/releases/tag/v0.7.8). Forecasts one index-change market without the buckets of another, and reads a market's volume and traders over a time window.
+
+</Update>
+
+<Update label="October 13, 2026" description="Node v2.6.2">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.2). Reads a market's volume and traders from the node. Ignores captures taken before a market's settle time.
+
+</Update>
+
+<Update label="October 7, 2026" description="Node v2.6.1">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.1). Keeps block apply fast on long chains, and restores a newer snapshot when a node is behind. An interrupted repack no longer slows writes.
+
+</Update>
+
+<Update label="September 26, 2026" description="Node v2.6.0">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.0). Attests every book in a ladder in the same block. Settles on the capture taken for the settle time, and stops capturing a market that is awaiting signature.
+
+</Update>
+
+<Update label="September 17, 2026" description="Node v2.5.8">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.5.8). Enables digest without a hand-made config row, and drains large digest and prune backlogs in small batches.
+
+</Update>
+
+<Update label="September 4, 2026" description="Node v2.5.7">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.5.7). Adds a duplicate prune sweep, reads a stream's high and low across a quiet range, and collapses repeated values in stream history.
+
+</Update>
+
+<Update label="August 31, 2026" description="Python SDK v0.7.11">
+
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.11). Creates an index-change market, and forecasts one index-change market without another's buckets.
+
+</Update>
+
+<Update label="August 28, 2026" description="JavaScript SDK v0.7.15">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.15). Creates an index-change market from JavaScript.
+
+</Update>
+
+<Update label="August 26, 2026" description="Node v2.5.6">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.5.6). Ranks a token's wallets by balance, and joins and funds an agent wallet in one transaction. Charges the taxonomy write fee per child stream, and charges one cent to send USDC.
+
+</Update>
+
+<Update label="August 26, 2026" description="Go SDK v0.7.7">
+
+[Release notes](https://github.com/trufnetwork/sdk-go/releases/tag/v0.7.7). Creates an index-change market.
+
+</Update>
+
+<Update label="August 15, 2026" description="JavaScript SDK v0.7.14">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.14). Reflects a consolidated book into the opposite outcome.
+
+</Update>
+
+<Update label="August 15, 2026" description="Go SDK v0.7.6">
+
+[Release notes](https://github.com/trufnetwork/sdk-go/releases/tag/v0.7.6). Reflects a consolidated book into the opposite outcome.
+
+</Update>
+
+<Update label="August 15, 2026" description="Python SDK v0.7.10">
+
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.10). Reflects a consolidated book into the opposite outcome.
+
+</Update>
+
+<Update label="August 14, 2026" description="JavaScript SDK v0.7.13">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.13). Quotes a fill against a consolidated order book.
+
+</Update>
+
+<Update label="August 14, 2026" description="Go SDK v0.7.5">
+
+[Release notes](https://github.com/trufnetwork/sdk-go/releases/tag/v0.7.5). Reads consolidated order books from a single chain read, and quotes a fill against a consolidated order book.
+
+</Update>
+
+<Update label="August 14, 2026" description="Python SDK v0.7.9">
+
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.9). Reads consolidated order books, reads a whole market's depth in one call, and quotes a fill against a consolidated order book.
+
+</Update>
+
+<Update label="August 10, 2026" description="JavaScript SDK v0.7.12">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.12). Reads one order book that includes complementary quotes, from a single chain read.
+
+</Update>
+
+<Update label="August 4, 2026" description="JavaScript SDK v0.7.11">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.11). Adds a market forecast.
+
+</Update>
+
+<Update label="August 4, 2026" description="Go SDK v0.7.4">
+
+[Release notes](https://github.com/trufnetwork/sdk-go/releases/tag/v0.7.4). Derives a market-implied point forecast from the order book.
+
+</Update>
+
+<Update label="August 4, 2026" description="Python SDK v0.7.8">
+
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.8). Builds from source on native Windows, and derives a market-implied point forecast from bucket order books.
+
+</Update>
+
+<Update label="July 24, 2026" description="JavaScript SDK v0.7.10">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.10). Decodes boolean results from binary attestations.
+
+</Update>
+
+<Update label="July 22, 2026" description="JavaScript SDK v0.7.9">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.9). Joins and funds an agent wallet in one call.
+
+</Update>
+
+<Update label="July 21, 2026" description="JavaScript SDK v0.7.8">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.8). Reads a wallet's fee ledger in one call.
+
+</Update>
+
+<Update label="July 21, 2026" description="JavaScript SDK v0.7.7">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.7). Reads a token's ranked wallet balances.
+
+</Update>
+
+<Update label="July 17, 2026" description="JavaScript SDK v0.7.6">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.6). A maintenance release with no user-facing changes.
+
+</Update>
+
+<Update label="July 15, 2026" description="Node v2.5.5">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.5.5). Aligns Truflation inserts with the validation of insert_records, and bounds the growth of the node's transaction-event ledger.
+
+</Update>
+
+<Update label="July 9, 2026" description="JavaScript SDK v0.7.5">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.5). Reads a market's details from a create_market transaction.
+
+</Update>
+
+<Update label="July 6, 2026" description="JavaScript SDK v0.7.4">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.4). Reads a transaction's decoded input.
+
+</Update>
+
+<Update label="July 3, 2026" description="Node v2.5.4">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.5.4). Credits bridge deposits when an RPC caps, and transfers Hoodi test tokens between in-network wallets. Reads any wallet's order-book positions and collateral.
+
+</Update>
+
+<Update label="June 25, 2026" description="JavaScript SDK v0.7.3">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.3). Derives, registers and reads agent wallets, submits agent-wallet transactions, and reads any wallet's order-book portfolio by address.
+
+</Update>
+
+<Update label="June 25, 2026" description="Go SDK v0.7.3">
+
+[Release notes](https://github.com/trufnetwork/sdk-go/releases/tag/v0.7.3). Derives, registers and reads agent wallets, and submits agent-wallet transactions. Reads any wallet's order-book positions and collateral.
+
+</Update>
+
+<Update label="June 23, 2026" description="Python SDK v0.7.7">
+
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.7). Reads any wallet's order-book positions and collateral.
+
+</Update>
+
+<Update label="June 22, 2026" description="Python SDK v0.7.6">
+
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.6). Creates and joins agent wallets through the Go SDK.
+
+</Update>
+
+<Update label="June 20, 2026" description="Python SDK v0.7.5 (pre-release)">
+
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.5). Derives, registers and reads agent wallets, and submits agent-wallet transactions from Python.
+
+</Update>
+
+<Update label="June 18, 2026" description="Node v2.5.3">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.5.3). Limits insert_records to 10 rows per transaction. Starts charging 100 \$TRUF per stream on creation, in a phased rollout of write fees.
+
+</Update>

@@ -1,8 +1,57 @@
 ---
-title: "Networks"
-description: "This page is being written."
+title: "Networks and addresses"
+description: "Chain IDs, connection details, explorers and contract addresses for TRUF.NETWORK mainnet and testnet."
 ---
 
-{/* stub: #148 */}
+TRUF.NETWORK runs two networks. Mainnet uses real collateral. Testnet uses test tokens and needs no real funds, so use it to rehearse. Each network has its own chain ID, bridges and contract addresses.
 
-<Note>This page is being written.</Note>
+The values below come from the [fact sheet](/reference/fact-sheet#networks-and-endpoints), which links every value to its source.
+
+<Tabs>
+  <Tab title="Mainnet">
+    ### Connect
+
+    | Setting | Value |
+    | --- | --- |
+    | Chain ID | `tn-v2.1` |
+    | Your own node | `http://localhost:8484`. Install and sync one by following the [node quickstart](/node/quickstart). |
+    | Trufscan API v1 base URL | `https://api.trufscan.io/mainnet/v1/`. The API is in private beta. `health` and `capabilities` are open. Other routes need a key. See [Authentication](/api/authentication). |
+    | Explorer | [trufscan.io](https://trufscan.io) |
+
+    Your node follows one network. Point your app at a node that follows mainnet to use mainnet.
+
+    ### Contract addresses
+
+    | Contract | Chain | Address | Explorer |
+    | --- | --- | --- | --- |
+    | \$TRUF token (ERC-20, symbol `TRUF`, 18 decimals) | Ethereum | `0x243c9be13faba09f945ccc565547293337da0ad7` | [Etherscan](https://etherscan.io/token/0x243c9be13faba09f945ccc565547293337da0ad7) |
+    | \$TRUF bridge, node name `eth_truf` | Ethereum | `0x5E4d32D5072A2cF94E4A20CD715E1aa76Cd52e43` | [Etherscan](https://etherscan.io/address/0x5E4d32D5072A2cF94E4A20CD715E1aa76Cd52e43) |
+    | USDC bridge, node name `eth_usdc` | Ethereum | `0x67f087bC88E36721919A4531b83C62C5022Ca810` | [Etherscan](https://etherscan.io/address/0x67f087bC88E36721919A4531b83C62C5022Ca810) |
+    | USDC token held by the USDC bridge (6 decimals) | Ethereum | `0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48` | [Etherscan](https://etherscan.io/token/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48) |
+
+    Bridges move tokens between Ethereum and TRUF.NETWORK. See [Bridge tokens](/sdk/bridging) for how to use them.
+  </Tab>
+  <Tab title="Testnet">
+    ### Connect
+
+    | Setting | Value |
+    | --- | --- |
+    | Chain ID | `testnet-v1` |
+    | Your own node | `http://localhost:8484`. Install and sync one by following the [node quickstart](/node/quickstart). |
+    | Trufscan API v1 base URL | `https://api.trufscan.io/testnet/v1/`. The API is in private beta. `health` and `capabilities` are open. Other routes need a key. See [Authentication](/api/authentication). |
+    | Explorer | [trufscan.io](https://trufscan.io) |
+
+    Your node follows one network. Point your app at a node that follows testnet to use testnet.
+
+    ### Contract addresses
+
+    | Contract | Chain | Address | Explorer |
+    | --- | --- | --- | --- |
+    | Test token TT (18 decimals) | Hoodi | `0x263ce78fef26600e4e428cebc91c2a52484b4fbf` | [Hoodi Etherscan](https://hoodi.etherscan.io/token/0x263ce78fef26600e4e428cebc91c2a52484b4fbf) |
+    | TT bridge, node name `hoodi_tt` | Hoodi | `0x878d6aaeb6e746033f50b8dc268d54b4631554e7` | [Hoodi Etherscan](https://hoodi.etherscan.io/address/0x878d6aaeb6e746033f50b8dc268d54b4631554e7) |
+    | Test token TT2 (18 decimals) | Hoodi | `0x1591DeAa21710E0BA6CC1b15F49620C9F65B2dEd` | [Hoodi Etherscan](https://hoodi.etherscan.io/token/0x1591DeAa21710E0BA6CC1b15F49620C9F65B2dEd) |
+    | TT2 bridge, node name `hoodi_tt2` | Hoodi | `0x80D9B3b6941367917816d36748C88B303f7F1415` | [Hoodi Etherscan](https://hoodi.etherscan.io/address/0x80D9B3b6941367917816d36748C88B303f7F1415) |
+
+    The `hoodi_tt` bridge takes the fee token on testnet. The `hoodi_tt2` bridge takes the token that backs market orders. See [Bridge tokens](/sdk/bridging) for how to use them.
+  </Tab>
+</Tabs>
