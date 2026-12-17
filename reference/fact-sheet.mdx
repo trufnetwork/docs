@@ -85,19 +85,33 @@ Each bridge is an escrow contract on Ethereum (mainnet) or Hoodi (testnet). The 
 | Fee on losing shares | None. Losing shares pay nothing, so there is nothing to take a fee from. | [process_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L363-L383) |
 | Fee on an invalid market | None | [process_invalid_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/063-outcome-attestation-actions.sql#L648-L652) |
 | Liquidity providers' share | 75% of the fee, plus any rounding remainder from the other two shares | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L126-L129), [test](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/tests/streams/order_book/fee_distribution_test.go#L207-L209) |
-| Data provider's share | 12.5% of the fee, rounded down, paid to the provider of the market's data stream | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L148-L179) |
-| Validators' share | 12.5% of the fee, rounded down, split evenly among active validators. The remainder of the even split goes to the first validator in public key order. | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L181-L241), [validator order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_utils/precompiles.go#L218-L221) |
+| Data provider's share | 12.5% of the fee, paid to the provider of the market's data stream | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L148-L179) |
+| Validators' share | 12.5% of the fee, split evenly among active validators. Each validator's amount is rounded to the nearest base unit, halves up, and the first validator in public key order takes the difference, up or down, so the total stays 12.5%. | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L181-L241), [validator order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_utils/precompiles.go#L218-L221) |
 | When fees are paid | In the same transaction that settles the market | [process_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L397-L409) |
 
 In formulas, with $F$ the total fee of a market:
 
 $$
-\text{infra} = \left\lfloor \frac{12.5\,F}{100} \right\rfloor, \qquad
+\text{infra} = \operatorname{round}\left( \frac{12.5\,F}{100} \right), \qquad
 \text{LP share} = F - 2 \times \text{infra}
 $$
 
-The data provider gets $\text{infra}$, and the validators share another $\text{infra}$.
+The data provider gets $\text{infra}$, and the validators share another $\text{infra}$. Amounts are in the token's base units, and $\operatorname{round}$ rounds to the nearest unit with halves up ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L126-L129)). On both mainnet tokens the fee per winning share divides by 8, so this split is always exact.
 
+
+## Network fees
+
+These fees are flat amounts in \$TRUF, taken from the caller's \$TRUF balance on the network and transferred to the leader of the block that includes the transaction. They do not go to a protocol vault: there is none. Every caller pays them; no role is exempt. Testnet charges the same amounts in its fee token, TT (bridge `hoodi_tt`).
+
+| Action | Fee | Charged | Mainnet source | Testnet source |
+|---|---|---|---|---|
+| `create_streams` | 100 \$TRUF | Per stream created | [001-common-actions.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/001-common-actions.prod.sql#L46-L60) | [001-common-actions.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/001-common-actions.sql#L99-L113) |
+| `insert_records` | 1 \$TRUF | Per transaction. A transaction carries at most 10 records. | [003-primitive-insertion.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/003-primitive-insertion.prod.sql#L67-L80), [10 record limit](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/003-primitive-insertion.prod.sql#L41-L43) | [003-primitive-insertion.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/003-primitive-insertion.sql#L74-L87) |
+| `insert_taxonomy` | 10 \$TRUF | Per child stream attached | [004-composed-taxonomy.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/004-composed-taxonomy.prod.sql#L64-L78) | [004-composed-taxonomy.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/004-composed-taxonomy.sql#L56-L70) |
+| `request_attestation` | 40 \$TRUF | Per request | [024-attestation-actions.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.prod.sql#L52-L74) | [024-attestation-actions.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.sql#L49-L71) |
+| `create_market` | 2 \$TRUF | Per market, whatever its collateral | [032-order-book-actions.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L171-L193) | [032-order-book-actions.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L262-L286) |
+
+Requesting an attestation is mainly for using TRUF.NETWORK data on another blockchain, as an oracle. Markets on TRUF.NETWORK get the attestations they settle on from the network's settlement extension, so traders do not request them.
 
 ## Liquidity reward rules
 
@@ -109,7 +123,7 @@ The data provider gets $\text{infra}$, and the validators share another $\text{i
 | Markets per sampling run | Up to 1000 open markets, lowest market ID first | [Config default](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/042-lp-rewards-config.sql#L32-L45), [batch sampler](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L334-L354) |
 | Final sample | One more sample at settlement, taken before the book is cleared | [process_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L397-L399) |
 | Who runs sampling | Every node, at the end of the block, as part of consensus. No one sends a transaction. | [End-block hook](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_lp_rewards/tn_lp_rewards.go#L83-L87) |
-| Measured block time on mainnet | About 10.19 seconds on average, measured over blocks 3,337,000 to 3,387,000. At that pace, 50 blocks is about 8.5 minutes. | Measured on 2026-12-17 from the timestamps of blocks 3,337,000 and 3,387,000, read from a mainnet node with the `chain.block` RPC call |
+| Measured block time on mainnet | Block time varies, so 50 blocks takes roughly 8 to 11 minutes. Measured averages: about 10.8 minutes per 50 blocks over blocks 3,210,000 to 3,387,000, and about 8.1 minutes over blocks 3,360,000 to 3,387,000. | Measured on 2026-12-17 from the timestamps of blocks 3,210,000, 3,360,000 and 3,387,000, read from a mainnet node with the `chain.block` RPC call |
 
 ### Midpoint and spread
 
@@ -141,14 +155,14 @@ On the node, buy orders are stored with a negative price, sell orders with a pos
 At settlement, with $B$ the number of distinct sampled blocks for the market and $r_{i,b}$ participant $i$'s reward percent at block $b$:
 
 $$
-\text{LP}_i = \left\lfloor \frac{\text{LP share} \times \sum_b r_{i,b}}{100 \times B} \right\rfloor
+\text{LP}_i = \operatorname{round}\left( \frac{\text{LP share} \times \sum_b r_{i,b}}{100 \times B} \right)
 $$
 
 | Fact | Value | Source |
 |---|---|---|
-| Payout formula | As above, rounded down | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L131-L134), [payout line](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L270) |
+| Payout formula | As above, rounded to the nearest base unit, halves up | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L131-L134), [payout lines](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L256-L270) |
 | Blocks with no eligible liquidity | Count toward nothing. $B$ only counts blocks where at least one participant scored. | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L134) |
-| Rounding remainder | Goes to the sampled participant with the lowest participant ID | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L247-L271) |
+| Rounding remainder | The difference between the LP share and the sum of the rounded payouts, usually a few base units and possibly negative. It is added to the lowest participant ID among everyone with a sample row for the market, including rows with a 0.00 share. | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L247-L271) |
 | Paid in | The market's collateral, released from the bridge vault in the settlement transaction | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L295-L299) |
 | Invalid markets | All reward samples for the market are deleted, and no fee exists to share | [process_invalid_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/063-outcome-attestation-actions.sql#L719-L720) |
 

@@ -1,9 +1,12 @@
 // Liquidity reward estimate for one TRUF.NETWORK market.
 // The math follows sample_lp_rewards (034) and distribute_fees (033.prod).
 // computeLpEstimate is pure so it can be tested on its own.
+// Amounts are in collateral units; base units assume 6 decimals (USDC).
+// The chain rounds to the nearest base unit with halves rounded up.
 
 export const computeLpEstimate = (input) => {
   const toInt = (v) => Math.trunc(Number(v))
+  const UNITS = 1000000n
   const bestBid = toInt(input.bestBid)
   const bestAsk = toInt(input.bestAsk)
   const result = {
@@ -20,6 +23,13 @@ export const computeLpEstimate = (input) => {
     lpShare: 0,
     payout: 0,
   }
+
+  // Fee split in base units: infra = round(F / 8), LP share = F - 2 * infra.
+  const feeNum = Math.max(0, Number(input.totalFees) || 0)
+  const F = BigInt(Math.round(feeNum * 1000000))
+  const infra = (F + 4n) / 8n
+  const L = F - 2n * infra
+  result.lpShare = Number(L) / Number(UNITS)
 
   if (!(bestBid >= 1 && bestBid <= 99 && bestAsk >= 1 && bestAsk <= 99)) {
     result.reason = 'The market needs at least one YES bid and one YES ask, each from 1 to 99 cents.'
@@ -40,15 +50,28 @@ export const computeLpEstimate = (input) => {
   result.eligibleMarket = true
   const spread = result.spread
 
-  // Each pair is a sell leg and a buy leg on opposite outcomes.
+  // Orders on the same outcome at the same price are one row on chain, so
+  // pairs with the same side and sell price are merged before the size check.
   // side "yes": sell YES at price, buy NO at 100 - price.
   // side "no":  sell NO at price, buy YES at 100 - price.
+  const levels = new Map()
   for (const pair of input.pairs || []) {
-    const sellAmount = toInt(pair.sellAmount)
-    const buyAmount = toInt(pair.buyAmount)
+    const side = pair.side === 'no' ? 'no' : 'yes'
     const sellPrice = toInt(pair.sellPrice)
+    const key = `${side}-${sellPrice}`
+    const level = levels.get(key) || { side, sellPrice, sellAmount: 0, buyAmount: 0 }
+    level.sellAmount += Math.max(0, toInt(pair.sellAmount) || 0)
+    level.buyAmount += Math.max(0, toInt(pair.buyAmount) || 0)
+    levels.set(key, level)
+  }
+
+  // Scores are kept as integers scaled by spread squared.
+  let yesUnits = 0
+  let noUnits = 0
+  for (const level of levels.values()) {
+    const { side, sellPrice, sellAmount, buyAmount } = level
     const buyPrice = 100 - sellPrice
-    const yesPrice = pair.side === 'yes' ? sellPrice : buyPrice
+    const yesPrice = side === 'yes' ? sellPrice : buyPrice
     const noPrice = 100 - yesPrice
     const yesDist = Math.abs(mid - yesPrice)
     const noDist = Math.abs(100 - mid - noPrice)
@@ -57,41 +80,50 @@ export const computeLpEstimate = (input) => {
     const sizesMatch = sellAmount > 0 && sellAmount === buyAmount
     const priceOk = sellPrice >= 1 && sellPrice <= 99
     const eligible = priceOk && sizesMatch && yesLegOk && noLegOk
-    let score = 0
+    let scaled = 0
     if (eligible) {
       const dMin = Math.min(yesDist, noDist)
-      score = sellAmount * Math.pow((spread - dMin) / spread, 2)
+      scaled = sellAmount * (spread - dMin) * (spread - dMin)
     }
-    if (eligible && pair.side === 'yes') result.yesSellScore += score
-    if (eligible && pair.side === 'no') result.noSellScore += score
+    if (side === 'yes') yesUnits += scaled
+    else noUnits += scaled
     result.pairs.push({
-      side: pair.side,
+      key: `${side}-${sellPrice}`,
+      side,
       sellPrice,
       buyPrice,
       yesPrice,
       noPrice,
+      sellAmount,
+      buyAmount,
       yesLegOk,
       noLegOk,
       sizesMatch,
       eligible,
-      score,
+      score: scaled / (spread * spread),
     })
   }
 
-  result.participantScore = Math.min(result.yesSellScore, result.noSellScore)
+  const S2 = spread * spread
+  result.yesSellScore = yesUnits / S2
+  result.noSellScore = noUnits / S2
+  const U = Math.min(yesUnits, noUnits)
+  result.participantScore = U / S2
+
+  // reward_percent is stored with two decimals, halves rounded up.
   const others = Math.max(0, Number(input.otherScore) || 0)
-  const total = result.participantScore + others
-  // reward_percent is stored with two decimals.
-  result.sharePercent = total > 0 ? Math.round((result.participantScore / total) * 10000) / 100 : 0
+  const T = U + others * S2
+  const hundredths = T > 0 ? Math.floor((20000 * U + T) / (2 * T)) : 0
+  result.sharePercent = hundredths / 100
 
-  const fees = Math.max(0, Number(input.totalFees) || 0)
-  const infra = Math.floor((fees * 125) / 1000 * 1e6) / 1e6
-  result.lpShare = fees - 2 * infra
-
-  const qualified = Math.max(0, toInt(input.qualifiedSamples))
-  const samples = Math.max(0, toInt(input.totalSamples))
-  if (samples > 0 && qualified <= samples) {
-    result.payout = (result.lpShare * result.sharePercent * qualified) / (100 * samples)
+  const qualified = Math.max(0, toInt(input.qualifiedSamples) || 0)
+  const samples = Math.max(0, toInt(input.totalSamples) || 0)
+  if (samples > 0 && qualified <= samples && hundredths > 0) {
+    // LP_i = round(L * sum of percents / (100 * B)), sum = hundredths * Q / 100.
+    const num = L * BigInt(hundredths) * BigInt(qualified)
+    const den = 10000n * BigInt(samples)
+    const units = (2n * num + den) / (2n * den)
+    result.payout = Number(units) / Number(UNITS)
   }
   return result
 }
@@ -161,7 +193,7 @@ export const LpCalculator = () => {
           <button className="underline" onClick={() => addPair('yes')}>Add a sell YES pair</button>
           <button className="underline" onClick={() => addPair('no')}>Add a sell NO pair</button>
         </div>
-        <p className="mt-2 opacity-80">The buy leg is priced at 100 minus the sell price, on the other outcome.</p>
+        <p className="mt-2 opacity-80">The buy leg is priced at 100 minus the sell price, on the other outcome. Pairs with the same type and sell price are one price level on chain, so the result adds them together.</p>
       </div>
 
       <div className={box}>
@@ -182,20 +214,20 @@ export const LpCalculator = () => {
           <table className="w-full my-2">
             <thead>
               <tr className="text-left">
-                <th>Pair</th>
+                <th>Price level</th>
                 <th>YES leg</th>
                 <th>NO leg</th>
-                <th>Sizes equal</th>
+                <th>Sizes (sell / buy)</th>
                 <th>Score</th>
               </tr>
             </thead>
             <tbody>
-              {r.pairs.map((p, i) => (
-                <tr key={pairs[i].id}>
+              {r.pairs.map((p) => (
+                <tr key={p.key}>
                   <td>{p.side === 'yes' ? `Sell YES ${p.sellPrice}, buy NO ${p.buyPrice}` : `Sell NO ${p.sellPrice}, buy YES ${p.buyPrice}`}</td>
                   <td>{p.yesPrice} ({yesNo(p.yesLegOk)})</td>
                   <td>{p.noPrice} ({yesNo(p.noLegOk)})</td>
-                  <td>{yesNo(p.sizesMatch)}</td>
+                  <td>{p.sellAmount} / {p.buyAmount} ({yesNo(p.sizesMatch)})</td>
                   <td>{fmt(p.score, 4)}</td>
                 </tr>
               ))}
@@ -210,7 +242,7 @@ export const LpCalculator = () => {
         <p className="font-semibold mt-1">Estimated payout: {fmt(r.payout, 6)}</p>
         <p className="mt-2 opacity-80">
           This is an estimate. It assumes your orders and everyone else's stay the same in every sample you count.
-          The real payout uses the order book at each sampled block, and is rounded down to the token's smallest unit.
+          The real payout uses the order book at each sampled block, and is rounded to the token's smallest unit.
         </p>
       </div>
     </div>

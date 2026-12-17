@@ -8,7 +8,7 @@ import { LpCalculator } from "/snippets/lp-calculator.jsx"
 Enter the book's best prices, your pairs, and what you know about the market. The calculator applies the rules on [Calculation](/rewards/calculation) and shows each step.
 
 <Note>
-The result is an estimate. It assumes your orders, and everyone else's, are the same in every sample you count. The real payout uses the actual book at each sampled block, and is rounded down to the token's smallest unit. Check real payouts with `get_distribution_details` after settlement.
+The result is an estimate. It assumes your orders, and everyone else's, are the same in every sample you count. The real payout uses the actual book at each sampled block, and is rounded to the nearest base unit of the token, halves up. The calculator assumes a 6-decimal token such as USDC. Check real payouts with `get_distribution_details` after settlement.
 </Note>
 
 <LpCalculator />

@@ -76,7 +76,7 @@ $$
 r_{i,b} = \operatorname{round}_2\left( 100 \times \frac{P_i}{\sum_j P_j} \right)
 $$
 
-stored for block $b$ with two decimals, `NUMERIC(5,2)` ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L313-L318), [table](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L49-L58)). If every score is zero, the sample records nothing ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L251-L254)).
+stored for block $b$ with two decimals, `NUMERIC(5,2)`. Here and below, rounding is to the nearest value, with halves rounded up. Because each share is rounded on its own, one block's percents can add up to slightly more or less than 100 ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L313-L318), [table](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L49-L58)). If every score is zero, the sample records nothing ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L251-L254)).
 
 ## Part 2: payout at settlement
 
@@ -85,8 +85,10 @@ stored for block $b$ with two decimals, `NUMERIC(5,2)` ([code](https://github.co
 With $F$ the market's settlement fee in base units, 2% of one unit per winning share ([fee code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L382-L383)):
 
 $$
-L = F - 2 \left\lfloor \frac{125\,F}{1000} \right\rfloor
+L = F - 2 \operatorname{round}\left( \frac{125\,F}{1000} \right)
 $$
+
+On both mainnet tokens $F$ is always a multiple of 8, so $\frac{125\,F}{1000}$ is a whole number and nothing is rounded here.
 
 ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L126-L129))
 
@@ -97,10 +99,10 @@ $B$ is the number of distinct blocks with at least one sample row for this marke
 ### Step 10: each provider's payout
 
 $$
-\text{LP}_i = \left\lfloor \frac{L \times \sum_b r_{i,b}}{100 \times B} \right\rfloor
+\text{LP}_i = \operatorname{round}\left( \frac{L \times \sum_b r_{i,b}}{100 \times B} \right)
 $$
 
-A sample you are not in adds 0 to your sum ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L270)).
+rounded to the nearest base unit, halves up. A sample you are not in adds 0 to your sum ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L256), [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L270)).
 
 ### Step 11: rounding remainder
 
@@ -108,7 +110,7 @@ $$
 R = L - \sum_i \text{LP}_i
 $$
 
-$R$ goes to the sampled participant with the lowest participant ID ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L248-L271)). The payouts are released from the bridge vault in the settlement transaction ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L295-L299)).
+$R$ is usually a few base units and can be negative. It is added to the payout of the lowest participant ID among everyone with a sample row for the market, including rows with a 0.00 share. A participant gets a row in a sample when they have at least one eligible pair, even if their score for that sample is 0 ([payout code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L248-L271), [sample rows](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L260-L319)). The payouts are released from the bridge vault in the settlement transaction ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L295-L299)).
 
 ## Example 1: two providers
 
@@ -135,9 +137,9 @@ So $\sum_b r_{A,b} = 1500$ and $\sum_b r_{B,b} = 30 \times 50 + 10 \times 100 = 
 **Payout.** 1,000 winning shares make $F = 20{,}000{,}000$ (20 USDC), so $L = 20{,}000{,}000 - 2 \times 2{,}500{,}000 = 15{,}000{,}000$.
 
 $$
-\text{LP}_A = \left\lfloor \frac{15{,}000{,}000 \times 1500}{100 \times 40} \right\rfloor = 5{,}625{,}000
+\text{LP}_A = \operatorname{round}\left( \frac{15{,}000{,}000 \times 1500}{100 \times 40} \right) = 5{,}625{,}000
 \qquad
-\text{LP}_B = \left\lfloor \frac{15{,}000{,}000 \times 2500}{100 \times 40} \right\rfloor = 9{,}375{,}000
+\text{LP}_B = \operatorname{round}\left( \frac{15{,}000{,}000 \times 2500}{100 \times 40} \right) = 9{,}375{,}000
 $$
 
 The sum is 15,000,000, so $R = 0$. A receives 5.625 USDC and B receives 9.375 USDC.
@@ -164,7 +166,7 @@ $$
 **The split.**
 
 $$
-\left\lfloor \frac{125 \times 480{,}000}{1000} \right\rfloor = 60{,}000
+\frac{125 \times 480{,}000}{1000} = 60{,}000
 \qquad
 L = 480{,}000 - 2 \times 60{,}000 = 360{,}000
 $$
@@ -174,7 +176,7 @@ $$
 **The payout.**
 
 $$
-\text{LP}_{18} = \left\lfloor \frac{360{,}000 \times 200}{100 \times 2} \right\rfloor = 360{,}000
+\text{LP}_{18} = \operatorname{round}\left( \frac{360{,}000 \times 200}{100 \times 2} \right) = 360{,}000
 \qquad
 R = 360{,}000 - 360{,}000 = 0
 $$
@@ -194,12 +196,12 @@ Everything matches.
 Three providers each score the same in a single sample, so each gets $r = \operatorname{round}_2(100/3) = 33.33$. With $L = 15{,}000{,}000$ and $B = 1$:
 
 $$
-\text{LP}_i = \left\lfloor \frac{15{,}000{,}000 \times 33.33}{100 \times 1} \right\rfloor = 4{,}999{,}500
+\text{LP}_i = \operatorname{round}\left( \frac{15{,}000{,}000 \times 33.33}{100 \times 1} \right) = 4{,}999{,}500
 \qquad
 R = 15{,}000{,}000 - 3 \times 4{,}999{,}500 = 1{,}500
 $$
 
-The 1,500 units go to whichever of the three has the lowest participant ID.
+The 1,500 units go to the lowest participant ID among the market's sample rows.
 
 ## Check your own rewards
 

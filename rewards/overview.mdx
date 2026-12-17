@@ -9,7 +9,7 @@ The exact math is on [Calculation](/rewards/calculation). You can try your own n
 
 ## How you are measured
 
-- **Samples.** Every 50 blocks, every node looks at the order book of each open market and records each provider's share of that moment's qualifying liquidity. One more sample is taken at settlement, just before the book is cleared ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_lp_rewards/tn_lp_rewards.go#L171-L182), [final sample](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L397-L399)). Measured on mainnet, 50 blocks is about 8.5 minutes, so orders that only rest between two samples earn nothing.
+- **Samples.** Every 50 blocks, every node looks at the order book of each open market and records each provider's share of that moment's qualifying liquidity. One more sample is taken at settlement, just before the book is cleared ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_lp_rewards/tn_lp_rewards.go#L171-L182), [final sample](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L397-L399)). 50 blocks takes roughly 8 to 11 minutes on mainnet; it varies with block time ([measurements](/reference/fact-sheet#sampling)). Orders that only rest between two samples earn nothing.
 - **Midpoint.** The midpoint is halfway between the best YES bid and the lowest YES ask, rounded down to a whole cent. If either side is empty, nobody earns in that sample ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L124-L152)).
 - **Spread.** The allowed distance from the midpoint shrinks as the market becomes more certain: 5 cents near 50, then 4, then 3. When the midpoint is 10 cents or less, or 90 cents or more, nobody earns ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L156-L170)).
 - **Payout.** At settlement, your share of each sample is added up and divided by the number of samples in which anyone qualified. That fraction of the providers' 75% is paid to you in the market's collateral ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L247-L300)).
@@ -55,12 +55,12 @@ One way to post both kinds at a 50 cent midpoint, 100 shares each, using the [or
 | 3 | `place_sell_order(q, TRUE, 52, 100)` | Lists the 100 YES from step 1 at 52. |
 | 4 | `place_buy_order(q, FALSE, 48, 100)` | Buys NO at 48. With step 3, a sell YES pair (52 + 48). |
 
-This locks 100 units for the split and 48 + 48 for the two bids, 196 units in all. If these are the best prices, the midpoint is $\lfloor (52 + 48)/2 \rfloor = 50$, both pairs are 2 cents from it, and each scores $100 \times ((5 - 2)/5)^2 = 36$.
+This locks \$100 of collateral for the split and \$48 for each bid, \$196 in all (196 USDC on a USDC market). If these are the best prices, the midpoint is $\lfloor (52 + 48)/2 \rfloor = 50$, both pairs are 2 cents from it, and each scores $100 \times ((5 - 2)/5)^2 = 36$.
 
 Keep your YES ask above your YES bid. Your own orders can fill against each other, and a YES buy and NO buy that add up to exactly 100 mint a pair against each other ([matching rules](/trading/orders#matching)).
 
 <Warning>
-Rewards pay you for taking risk. If someone fills one leg of a pair, you hold a position on one side of the question, and the pair no longer scores until you rebuild it. The fee pool of a market is limited to 2% of its winning shares, and is shared with every other qualifying provider.
+Rewards pay you for taking risk. If someone fills one leg of a pair, you hold a position on one side of the question, and the pair no longer scores until you rebuild it. The providers' pool of a market is 1.5% of the value of its winning shares (75% of the 2% fee), shared with every other qualifying provider.
 </Warning>
 
 ## Checklist
