@@ -57,6 +57,6 @@ These are not order-book fees, but a trader or market creator can meet them. Bot
 | Fee | Amount | Who pays | Source |
 |---|---|---|---|
 | Market creation | 2 \$TRUF | Whoever creates the market | [mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L165-L193) |
-| Attestation request | 40 \$TRUF | Whoever calls `request_attestation`. The network's settlement extension normally requests the attestation a market needs, so traders do not have to. See [Settlement](/trading/settlement#2-an-attestation-is-requested). | [mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.prod.sql#L52-L74) |
+| Attestation request | 40 \$TRUF | Whoever calls `request_attestation`. Requests are mainly made to use TRUF.NETWORK data as an oracle on other blockchains. For markets, the network's settlement extension requests the attestation it needs, so traders do not have to. See [Settlement](/trading/settlement#2-an-attestation-is-requested). | [mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.prod.sql#L52-L74) |
 
 Bridging tokens in and out of TRUF.NETWORK is a separate step with its own terms. See the [bridge](https://token.truf.network/bridge).
