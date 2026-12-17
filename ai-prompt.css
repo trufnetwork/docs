@@ -22,6 +22,7 @@
 }
 #truf-ai-btn.truf-ai-inline {
   position: static;
+  z-index: auto;
   margin-right: 8px;
   padding: 0 12px;
   height: 32px;
