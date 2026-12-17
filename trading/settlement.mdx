@@ -11,13 +11,11 @@ A market settles from an **attestation**: a capture of the market's query agains
 
 From the first block whose time is at or after the market's settle time, buy, sell and split orders are refused ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L314-L317)). Open orders stay on the book and can still be cancelled.
 
-### 2. An attestation is requested
+### 2. The network attests the market
 
-`request_attestation` runs the market's query and stores its result in the block it lands in. Anyone can call it. On mainnet it costs 40 \$TRUF, paid to the block leader ([mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.prod.sql#L17-L80)). A validator then signs the stored result in a later block.
+You do not need to do anything. The network's settlement extension attests markets automatically: the node leading the network checks every 5 minutes for markets past their settle time. If a market has no capture yet, it requests one, running the market's query and storing the result in the block, on every check for the first hour after the settle time and then once an hour ([tn_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_settlement/README.md#L46-L66), [schedule](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/041-settlement-config-actions.sql#L15-L25)). On 2026-12-17, `get_settlement_config` returned enabled, every 5 minutes, up to 1000 markets per run, on both mainnet and testnet. A validator then signs the stored result in a later block.
 
-Requesting an attestation yourself is mainly for using TRUF.NETWORK data outside the network: the signed result can be verified on another blockchain, so TRUF.NETWORK works as an oracle there. See [Attestations](/sdk/attestations).
-
-For markets on TRUF.NETWORK you usually do not need to request one yourself. The network's settlement extension does it: the node leading the network checks every 5 minutes for markets past their settle time. If a market has no capture yet, it requests one, on every check for the first hour after the settle time and then once an hour ([tn_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_settlement/README.md#L46-L66), [schedule](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/041-settlement-config-actions.sql#L15-L25)). On 2026-12-17, `get_settlement_config` returned enabled, every 5 minutes, up to 1000 markets per run, on both mainnet and testnet.
+Attestations in the SDK are a separate tool. You can request one on any stream to get a signed value for use in a contract elsewhere, such as settling a contract on an EVM chain. See [Attestations](/sdk/attestations).
 
 ### 3. The right capture is chosen
 
@@ -25,9 +23,9 @@ A market can have more than one capture. Settlement uses the **earliest signed c
 
 - A capture taken before the settle time never settles the market, even if it is signed.
 - If a capture taken in time exists but is not signed yet, `settle_market` fails with "Attestation not yet signed" and can be retried.
-- If every capture was taken too early, a new one must be requested.
+- If every capture was taken too early, the network requests a new one on its next check.
 
-### 4. Anyone settles
+### 4. The network settles
 
 `settle_market($query_id)` is open to everyone ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2702-L2706)). The settlement extension calls it for you when a usable capture exists. Before paying anyone, it checks the market's books ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2752-L2810)):
 

@@ -13,8 +13,8 @@ Every rule on these pages comes from the network's code in [trufnetwork/node](ht
 flowchart LR
     A[Create market<br/>2 TRUF fee] --> B[Trading<br/>buy, sell, split]
     B --> C[Settle time reached<br/>new orders stop]
-    C --> D[Attestation<br/>requested and signed]
-    D --> E[Anyone calls<br/>settle_market]
+    C --> D[Network attests<br/>the stream]
+    D --> E[Network settles<br/>the market]
     E --> F{Outcome}
     F -->|YES or NO| G[Winning shares paid 0.98<br/>2% fee shared out]
     F -->|INVALID| H[Every share paid 0.50<br/>no fee]
@@ -23,7 +23,7 @@ flowchart LR
 1. **Create.** Anyone can open a market by naming a stream, a question about it, a settle time and the collateral token. It costs 2 \$TRUF. See [Markets](/trading/markets).
 2. **Trade.** Prices run from 1 to 99 cents. One YES share plus one NO share is always backed by one unit of collateral. You can buy, sell, or split collateral into a pair. See [Orders](/trading/orders).
 3. **Stop.** Once block time reaches the settle time, no new buy, sell or split orders are accepted. Open orders can still be cancelled until the market settles.
-4. **Attest and settle.** A signed attestation of the stream, taken at or after the settle time, decides the outcome. Anyone can then call `settle_market`. See [Settlement](/trading/settlement).
+4. **Attest and settle.** The network attests the stream at or after the settle time and settles the market from that signed value. You do not need to do anything. See [Settlement](/trading/settlement).
 5. **Pay out.** Each winning share is paid 0.98 units of collateral. The 2% kept back is shared between liquidity providers, the data provider and validators. See [Fees](/trading/fees).
 
 ## Units
