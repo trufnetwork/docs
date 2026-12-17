@@ -111,7 +111,7 @@ These fees are flat amounts in \$TRUF, taken from the caller's \$TRUF balance on
 | `request_attestation` | 40 \$TRUF | Per request | [024-attestation-actions.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.prod.sql#L52-L74) | [024-attestation-actions.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.sql#L49-L71) |
 | `create_market` | 2 \$TRUF | Per market, whatever its collateral | [032-order-book-actions.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L171-L193) | [032-order-book-actions.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L262-L286) |
 
-Requesting an attestation is mainly for using TRUF.NETWORK data on another blockchain, as an oracle. Markets on TRUF.NETWORK get the attestations they settle on from the network's settlement extension, so traders do not request them.
+Requesting an attestation is for using a stream value in a contract on another chain, such as an EVM chain. The [evm-contracts](https://github.com/trufnetwork/evm-contracts) repository has a Solidity library that verifies attestations and an example consumer contract. Markets on TRUF.NETWORK are attested and settled by the network automatically, so traders do not request attestations.
 
 ## Liquidity reward rules
 

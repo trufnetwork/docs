@@ -15,7 +15,7 @@ From the first block whose time is at or after the market's settle time, buy, se
 
 You do not need to do anything. The network's settlement extension attests markets automatically: the node leading the network checks every 5 minutes for markets past their settle time. If a market has no capture yet, it requests one, running the market's query and storing the result in the block, on every check for the first hour after the settle time and then once an hour ([tn_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_settlement/README.md#L46-L66), [schedule](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/041-settlement-config-actions.sql#L15-L25)). On 2026-12-17, `get_settlement_config` returned enabled, every 5 minutes, up to 1000 markets per run, on both mainnet and testnet. A validator then signs the stored result in a later block.
 
-Attestations in the SDK are a separate tool. You can request one on any stream to get a signed value for use in a contract elsewhere, such as settling a contract on an EVM chain. See [Attestations](/sdk/attestations).
+Attestations in the SDK are a separate tool. You can request one on any stream to get a signed value for use in a contract elsewhere, such as settling a contract on an EVM chain. See [Attestations](/sdk/attestations), and the Solidity verifier and example contracts in [trufnetwork/evm-contracts](https://github.com/trufnetwork/evm-contracts).
 
 ### 3. The right capture is chosen
 
