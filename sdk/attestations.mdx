@@ -374,6 +374,154 @@ Save the program as `~/tn-js/attest-verify.js`, `~/tn-py/attest-verify.py` or `~
 
 </CodeGroup>
 
+## Use an attestation in an EVM contract
+
+The [evm-contracts](https://github.com/trufnetwork/evm-contracts) repository publishes `TrufAttestation`, a Solidity library that parses a signed payload, checks who signed it, and decodes its `(timestamp, value)` pairs. It also has an example consumer contract. This section builds a small contract on that library and verifies a real payload in a local Foundry test. Values come back as integers scaled by 10^18.
+
+You need the JavaScript setup from [set up the SDK](/sdk/setup), Foundry from the [quickstart](/quickstart#2-get-free-test-tokens), git, and the id of a signed attestation, such as one from [request an attestation](#request-an-attestation).
+
+<Steps>
+  <Step title="Save the signed payload">
+    This downloads the payload for a request and writes it as hex to `~/tn-evm/payload.hex`.
+
+    ```bash
+    mkdir -p ~/tn-evm
+    cat > ~/tn-js/save-payload.js <<'EOF'
+    import { NodeTNClient } from "@trufnetwork/sdk-js";
+    import { Wallet } from "ethers";
+    import { writeFileSync } from "node:fs";
+    import { homedir } from "node:os";
+
+    const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+    const wallet = Wallet.createRandom();
+    const client = new NodeTNClient({
+      endpoint,
+      signerInfo: { address: wallet.address, signer: wallet },
+      chainId: await NodeTNClient.getDefaultChainId(endpoint),
+    });
+    const { payload } = await client.loadAttestationAction().getSignedAttestation({
+      requestTxId: process.env.ATTESTATION_TX_ID,
+    });
+    writeFileSync(homedir() + "/tn-evm/payload.hex", "0x" + Buffer.from(payload).toString("hex"));
+    console.log("saved", payload.length, "bytes");
+    EOF
+    . ~/tn-env.sh
+    export ATTESTATION_TX_ID=<your request transaction id>
+    cd ~/tn-js && node save-payload.js
+    ```
+  </Step>
+
+  <Step title="Find the signing address">
+    A contract should accept only payloads signed by the network's leader. Derive its address from your node as shown in [find the signing address](/reference/networks#find-the-signing-address), and save it:
+
+    ```bash
+    echo 0x<signing address> > ~/tn-evm/signer.txt
+    ```
+  </Step>
+
+  <Step title="Create the Foundry project">
+    `TrufAttestation.sol` imports OpenZeppelin's ECDSA library, which the npm package does not install for you, so install both. `--ignore-scripts` skips native builds for the package's JavaScript tools, which the Solidity library does not need and which fail on a fresh machine.
+
+    ```bash
+    sudo apt-get install -y git
+    cd ~/tn-evm
+    ~/.foundry/bin/forge init --no-git --force . >/dev/null
+    npm init -y >/dev/null
+    npm install --silent --ignore-scripts @trufnetwork/evm-contracts@0.1.0-beta.0 @openzeppelin/contracts@5
+    cat > foundry.toml <<'EOF'
+    [profile.default]
+    src = "src"
+    out = "out"
+    libs = ["lib", "node_modules"]
+    fs_permissions = [{ access = "read", path = "./" }]
+    EOF
+    printf '%s\n' '@trufnetwork/=node_modules/@trufnetwork/' '@openzeppelin/=node_modules/@openzeppelin/' 'forge-std/=lib/forge-std/src/' > remappings.txt
+    rm -f src/Counter.sol test/Counter.t.sol script/Counter.s.sol
+    ```
+
+    On macOS, skip the `apt-get` line. Git comes with the Xcode command line tools.
+  </Step>
+
+  <Step title="Write the contract and a test">
+    The contract keeps the signing address it trusts, lets its owner change it, and stores the latest value from each payload it accepts.
+
+    ```bash
+    cd ~/tn-evm
+    cat > src/TrufConsumer.sol <<'EOF'
+    // SPDX-License-Identifier: Apache-2.0
+    pragma solidity ^0.8.27;
+
+    import {TrufAttestation} from "@trufnetwork/evm-contracts/contracts/attestation/TrufAttestation.sol";
+
+    contract TrufConsumer {
+        address public owner;
+        address public signer;
+        uint256 public lastTimestamp;
+        int256 public lastValue;
+
+        constructor(address signer_) {
+            owner = msg.sender;
+            signer = signer_;
+        }
+
+        // The leader can change. Let the owner update the address it trusts.
+        function setSigner(address signer_) external {
+            require(msg.sender == owner, "not owner");
+            signer = signer_;
+        }
+
+        function consume(bytes calldata payload) external {
+            TrufAttestation.Attestation memory att = TrufAttestation.parse(payload);
+            require(TrufAttestation.verify(att, signer), "unexpected signer");
+            TrufAttestation.DataPoint[] memory points = TrufAttestation.decodeDataPoints(att);
+            require(points.length > 0, "empty result");
+            lastTimestamp = points[points.length - 1].timestamp;
+            lastValue = points[points.length - 1].value;
+        }
+    }
+    EOF
+    cat > test/TrufConsumer.t.sol <<'EOF'
+    // SPDX-License-Identifier: Apache-2.0
+    pragma solidity ^0.8.27;
+
+    import {Test, console} from "forge-std/Test.sol";
+    import {TrufConsumer} from "../src/TrufConsumer.sol";
+
+    contract TrufConsumerTest is Test {
+        function test_consume() public {
+            bytes memory payload = vm.parseBytes(vm.readFile("payload.hex"));
+            address signer = vm.parseAddress(vm.trim(vm.readFile("signer.txt")));
+
+            TrufConsumer consumer = new TrufConsumer(signer);
+            consumer.consume(payload);
+            console.log("timestamp", consumer.lastTimestamp());
+            console.log("value", consumer.lastValue());
+
+            consumer.setSigner(address(0xdEaD));
+            vm.expectRevert(bytes("unexpected signer"));
+            consumer.consume(payload);
+        }
+    }
+    EOF
+    ~/.foundry/bin/forge test -vv
+    ```
+
+    The test accepts the payload with the real signer, then checks that the same payload is refused once the contract trusts a different address. On testnet, for a `get_last_record` attestation, it printed the lines below. The value is 0.025416 scaled by 10^18. The compiler also prints warnings from inside OpenZeppelin's ECDSA library, which you can ignore.
+
+    ```text
+    Ran 1 test for test/TrufConsumer.t.sol:TrufConsumerTest
+    [PASS] test_consume() (gas: 2275681)
+    Logs:
+      timestamp 1797454800
+      value 25416000000000000
+
+    Suite result: ok. 1 passed; 0 failed; 0 skipped
+    ```
+  </Step>
+</Steps>
+
+The library supports one signer per payload. Checks such as how old a value may be, and which streams and actions to accept, are up to your contract. The repository's [library guide](https://github.com/trufnetwork/evm-contracts/blob/main/docs/AttestationLibrary.md) lists the payload fields and helpers such as `metadata` and `toAction`.
+
 ## Parameters
 
 | Input | JavaScript | Python | Go | Meaning |

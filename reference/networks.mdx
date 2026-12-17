@@ -70,10 +70,10 @@ The values below come from the [fact sheet](/reference/fact-sheet#networks-and-e
 
 ## Find the signing address
 
-Ask your node for the current leader's public key, then turn the key into an Ethereum address. The first command needs `curl` and `jq`, and the second needs Node.js. The [SDK setup](/sdk/setup) installs both.
+Ask your node for the current leader's public key, then turn the key into an Ethereum address. The block reads `TN_NODE_URL` from [SDK setup](/sdk/setup) if you set it, and uses your own node on `127.0.0.1:8484` otherwise. The first command needs `curl` and `jq`, and the second needs Node.js from [SDK setup](/sdk/setup). Install `jq` with `sudo apt-get install -y jq curl` on Ubuntu or `brew install jq` on macOS.
 
 ```bash
-KEY=$(curl -s http://127.0.0.1:8484/rpc/v1 -H 'content-type: application/json' \
+KEY=$(curl -s "${TN_NODE_URL:-http://127.0.0.1:8484}/rpc/v1" -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"chain.consensus_params","params":{}}' | jq -r .result.leader.key)
 echo "leader key: $KEY"
 
