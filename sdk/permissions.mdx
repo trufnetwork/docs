@@ -7,51 +7,11 @@ A stream you create is public. Anyone can read it, and anyone can use it as a ch
 
 ## Before you start
 
-Install the SDK for your language.
-
-<CodeGroup>
-
-```bash JavaScript
-npm install @trufnetwork/sdk-js ethers
-```
-
-```bash Python
-# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
-pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
-```
-
-```bash Go
-# Needs Go 1.25 or later.
-go get github.com/trufnetwork/sdk-go@v0.7.10
-```
-
-</CodeGroup>
-
-On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
-
-The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
-
-```bash
-export TN_NODE_URL=http://localhost:8484
-```
-
-If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
-
-### About the signer
-
-A write is a transaction, so your key signs it and your wallet on the network pays the fee. The examples read the key from the `TN_PRIVATE_KEY` environment variable: 64 hex characters, no `0x`. Never put a key in your code. [Set up the SDK](/sdk/setup) shows how to make a key and fund it.
-
-```bash
-export TN_PRIVATE_KEY=<your key>
-```
+Finish [set up the SDK](/sdk/setup) for your language, then [get free test tokens](/quickstart#2-get-free-test-tokens). A write needs tokens in your wallet on the network.
 
 ## Limit who can read
 
 The program makes a stream private, lets one wallet read it, and prints the result. It uses the stream from [Publish stream data](/sdk/publish-streams) and a second wallet address from `READER_ADDRESS`.
-
-```bash
-export READER_ADDRESS=0x...
-```
 
 <CodeGroup>
 
@@ -59,6 +19,7 @@ export READER_ADDRESS=0x...
 import {
   NodeTNClient,
   StreamId,
+  StreamType,
   EthereumAddress,
   visibility,
 } from "@trufnetwork/sdk-js";
@@ -73,10 +34,13 @@ const client = new NodeTNClient({
   chainId: await NodeTNClient.getDefaultChainId(endpoint),
 });
 
-// A stream you own, such as the one from "Publish stream data"
-const stream = client.ownStreamLocator(
-  await StreamId.generate("docs_example_price"),
+// A stream of your own. The name has the time in it, so you can run this again.
+const streamId = await StreamId.generate(
+  `permissions_${Math.floor(Date.now() / 1000)}`,
 );
+const deployed = await client.deployStream(streamId, StreamType.Primitive);
+await client.waitForTx(deployed.data.tx_hash);
+const stream = client.ownStreamLocator(streamId);
 const reader = EthereumAddress.fromString(process.env.READER_ADDRESS).throw();
 
 const action = client.loadAction();
@@ -97,6 +61,7 @@ console.log("allowed readers:", await action.getAllowedReadWallets(stream));
 
 ```python Python
 import os
+import time
 
 from trufnetwork_sdk_py.client import TNClient
 from trufnetwork_sdk_py.utils import generate_stream_id
@@ -104,8 +69,9 @@ from trufnetwork_sdk_py.utils import generate_stream_id
 endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
 client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
 
-# A stream you own, such as the one from "Publish stream data"
-stream_id = generate_stream_id("docs_example_price")
+# A stream of your own. The name has the time in it, so you can run this again.
+stream_id = generate_stream_id(f"permissions_{int(time.time())}")
+client.deploy_stream(stream_id)
 reader = os.environ["READER_ADDRESS"]
 
 # 1. Only the owner and listed wallets can read the stream.
@@ -168,15 +134,21 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// A stream you own, such as the one from "Publish stream data"
-	stream := client.OwnStreamLocator(util.GenerateStreamId("docs_example_price"))
+	// A stream of your own. The name has the time in it, so you can run this again.
+	streamID := util.GenerateStreamId(fmt.Sprintf("permissions_%d", time.Now().Unix()))
+	tx, err := client.DeployStream(ctx, streamID, types.StreamTypePrimitive)
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+	stream := client.OwnStreamLocator(streamID)
 	reader, err := util.NewEthereumAddressFromString(os.Getenv("READER_ADDRESS"))
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	// 1. Only the owner and listed wallets can read the stream.
-	tx, err := actions.SetReadVisibility(ctx, types.VisibilityInput{
+	tx, err = actions.SetReadVisibility(ctx, types.VisibilityInput{
 		Stream:     stream,
 		Visibility: util.PrivateVisibility,
 	})
@@ -208,6 +180,24 @@ func main() {
 
 </CodeGroup>
 
+Save the program as `~/tn-js/permissions.js`, `~/tn-py/permissions.py` or `~/tn-go/permissions.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && export READER_ADDRESS=0x000000000000000000000000000000000000dEaD && cd ~/tn-js && node permissions.js
+```
+
+```bash Python
+. ~/tn-env.sh && export READER_ADDRESS=0x000000000000000000000000000000000000dEaD && cd ~/tn-py && .venv/bin/python permissions.py
+```
+
+```bash Go
+. ~/tn-env.sh && export READER_ADDRESS=0x000000000000000000000000000000000000dEaD && cd ~/tn-go && go run permissions.go
+```
+
+</CodeGroup>
+
 ## Parameters
 
 | Input | JavaScript | Python | Go | Meaning |
@@ -229,23 +219,33 @@ Private streams are checked by the node on every read, so a wallet that is not o
 
 ## What you get back
 
-A successful run prints `read visibility: private` and the list of allowed readers. These docs were produced with a wallet that has no testnet tokens, so only the failing path was run. On testnet, all three programs reach the node and are refused because the stream does not exist yet:
+A run prints `read visibility: private` and the list of allowed readers. This is the real output on testnet. Go prints the number of readers, and JavaScript prints each reader as an object. The address is lower case in all three.
 
 <CodeGroup>
 
 ```text JavaScript
-Error: Transaction failed: status 200 : log message ERROR: Stream does not exist: data_provider=0xcd47864148230895c836682bcb430d8ec6954719 stream_id=stce60924ff5814c0bea62a584de4a7b
+read visibility: private
+allowed readers: [
+  _EthereumAddress {
+    address: '0x000000000000000000000000000000000000dead',
+    correctlyCreated: true
+  }
+]
 ```
 
 ```text Python
-RuntimeError: transaction failed: ERROR: Stream does not exist: data_provider=0xcd47864148230895c836682bcb430d8ec6954719 stream_id=stce60924ff5814c0bea62a584de4a7b
+read visibility: private
+allowed readers: ['0x000000000000000000000000000000000000dead']
 ```
 
 ```text Go
-transaction failed: ERROR: Stream does not exist: data_provider=0xcd47864148230895c836682bcb430d8ec6954719 stream_id=stce60924ff5814c0bea62a584de4a7b
+read visibility private: true
+allowed readers: 1
 ```
 
 </CodeGroup>
+
+The program makes a new stream each run, so it costs one stream fee.
 
 ## Common errors
 

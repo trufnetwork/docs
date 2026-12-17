@@ -1,43 +1,268 @@
 ---
 title: "Set up the SDK"
-description: "Install an SDK, connect it to a node, and create and fund the key that signs your writes."
+description: "Install Node.js, Python or Go, add the SDK, make a key and connect to a node. Every step is a block you paste into a terminal."
 ---
 
-Every SDK page assumes the setup on this page. You install one package, point it at a node, and give it a key. Reads need no key that holds funds. Writes do.
+This page is the one place that installs things. Every other SDK page assumes you have finished it. It works on a fresh Ubuntu 22.04 or 24.04 machine and on macOS. You need a terminal and permission to use `sudo`.
 
-## Install
+You do three things: make a key, install the language you want, and check that it can reach a node. You only need the language you plan to use.
+
+<Note>
+Paste each block into one terminal and keep using that terminal. If you open a new one, run `. ~/tn-env.sh` first. It sets the environment again.
+</Note>
+
+## Make a key and set your environment
+
+A key is 32 random bytes, written as 64 hex characters. Anyone who has it controls the wallet, so keep it out of your code, your shell history and your repository. The block makes one, saves it to a file only you can read, and writes a small script that sets the three variables every example reads.
+
+<Tabs>
+<Tab title="Ubuntu">
+
+```bash
+sudo apt-get update
+sudo apt-get install -y openssl
+[ -f ~/tn.key ] || (umask 077; openssl rand -hex 32 > ~/tn.key)
+cat > ~/tn-env.sh <<'EOF'
+export TN_PRIVATE_KEY=$(cat ~/tn.key)
+export TN_NODE_URL=http://localhost:8484
+export ETH_RPC_URL=https://rpc.hoodi.ethpandaops.io
+export GOFLAGS=-mod=mod
+EOF
+. ~/tn-env.sh
+```
+
+</Tab>
+<Tab title="macOS">
+
+```bash
+[ -f ~/tn.key ] || (umask 077; openssl rand -hex 32 > ~/tn.key)
+cat > ~/tn-env.sh <<'EOF'
+export TN_PRIVATE_KEY=$(cat ~/tn.key)
+export TN_NODE_URL=http://localhost:8484
+export ETH_RPC_URL=https://rpc.hoodi.ethpandaops.io
+export GOFLAGS=-mod=mod
+EOF
+. ~/tn-env.sh
+```
+
+</Tab>
+</Tabs>
+
+The block is safe to run again. It keeps an existing key.
+
+- `TN_PRIVATE_KEY` is your key. The script reads it from `~/tn.key`, so the key is never pasted into a command.
+- `TN_NODE_URL` is the node the SDK talks to. See [connect to a node](#connect-to-a-node).
+- `ETH_RPC_URL` is an Ethereum RPC for Hoodi, used by the bridge examples.
+- `GOFLAGS` lets `go run` fetch the packages a Go program needs the first time you run it.
+
+In production, load the key from your secret manager instead of a file.
+
+## Install Homebrew (macOS only)
+
+On macOS the blocks below use [Homebrew](https://brew.sh). On Ubuntu, skip this step. The block installs Homebrew if you do not have it and puts it on your path for this terminal and for new ones.
+
+```bash
+[ -x /opt/homebrew/bin/brew ] || [ -x /usr/local/bin/brew ] || NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+eval "$(/opt/homebrew/bin/brew shellenv 2>/dev/null || /usr/local/bin/brew shellenv)"
+grep -q 'brew shellenv' ~/.zprofile 2>/dev/null || echo "eval \"\$($(brew --prefix)/bin/brew shellenv)\"" >> ~/.zprofile
+```
+
+## JavaScript
+
+The JavaScript SDK runs on Node.js 18 or later. Ubuntu's own `nodejs` package is too old, so the Ubuntu block uses the NodeSource repository for the current long-term release.
+
+<Tabs>
+<Tab title="Ubuntu">
+
+```bash
+sudo apt-get update
+sudo apt-get install -y curl ca-certificates gnupg
+curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
+sudo apt-get install -y nodejs
+mkdir -p ~/tn-js && cd ~/tn-js
+[ -f package.json ] || npm init -y
+npm pkg set type=module
+npm install @trufnetwork/sdk-js@0.7.21 ethers
+node --version
+```
+
+</Tab>
+<Tab title="macOS">
+
+```bash
+brew install node
+mkdir -p ~/tn-js && cd ~/tn-js
+[ -f package.json ] || npm init -y
+npm pkg set type=module
+npm install @trufnetwork/sdk-js@0.7.21 ethers
+node --version
+```
+
+</Tab>
+</Tabs>
+
+Your project is `~/tn-js`. The `type=module` setting lets you save programs as plain `.js` files that use `import`. Run a program with `node <file>` from that folder.
+
+## Python
+
+The Python SDK needs Python 3.12. It is not on PyPI. It ships prebuilt wheels for Python 3.12 only, on these platforms:
+
+| Platform | Prebuilt wheel |
+| --- | --- |
+| Linux on x86-64 (Intel and AMD) | Yes |
+| macOS on Apple silicon | Yes |
+| Linux on ARM (aarch64) | No. [Build from source](#build-the-python-sdk-from-source). |
+| macOS on an Intel Mac | No. [Build from source](#build-the-python-sdk-from-source). |
+
+Ubuntu 22.04 does not ship Python 3.12, so the Ubuntu block adds the deadsnakes repository when it needs to. The block also installs `libpython3.12`, which the wheel loads.
+
+<Tabs>
+<Tab title="Ubuntu">
+
+```bash
+sudo apt-get update
+sudo apt-get install -y curl ca-certificates
+if ! apt-cache show python3.12 >/dev/null 2>&1; then
+  sudo apt-get install -y software-properties-common
+  sudo add-apt-repository -y ppa:deadsnakes/ppa
+  sudo apt-get update
+fi
+sudo apt-get install -y python3.12 python3.12-venv libpython3.12-dev
+mkdir -p ~/tn-py && cd ~/tn-py
+python3.12 -m venv .venv
+if [ "$(uname -m)" = x86_64 ]; then
+  .venv/bin/pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
+else
+  echo "No prebuilt wheel for $(uname -m). Build from source, below."
+fi
+.venv/bin/python -c "import trufnetwork_sdk_py; print('sdk ok')"
+```
+
+</Tab>
+<Tab title="macOS">
+
+```bash
+brew install python@3.12
+mkdir -p ~/tn-py && cd ~/tn-py
+"$(brew --prefix python@3.12)/bin/python3.12" -m venv .venv
+if [ "$(uname -m)" = arm64 ]; then
+  .venv/bin/pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-macosx_11_0_arm64.whl
+else
+  echo "No prebuilt wheel for an Intel Mac. Build from source, below."
+fi
+.venv/bin/python -c "import trufnetwork_sdk_py; print('sdk ok')"
+```
+
+</Tab>
+</Tabs>
+
+Your project is `~/tn-py`. The SDK lives in its virtual environment, so you run programs with `.venv/bin/python <file>` from that folder. You never need to activate it.
+
+### Build the Python SDK from source
+
+Do this only if the table above says there is no wheel for your machine. It installs Go first, so run the [Go block](#go) before it. The build takes a few minutes.
+
+<Tabs>
+<Tab title="Ubuntu">
+
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential git patchelf curl ca-certificates
+if ! apt-cache show python3.12 >/dev/null 2>&1; then
+  sudo apt-get install -y software-properties-common
+  sudo add-apt-repository -y ppa:deadsnakes/ppa
+  sudo apt-get update
+fi
+sudo apt-get install -y python3.12 python3.12-venv python3.12-dev
+export PATH="$HOME/go/bin:/usr/local/go/bin:$PATH"
+GOTOOLCHAIN=go1.24.1 go install github.com/go-python/gopy@v0.4.10
+go install golang.org/x/tools/cmd/goimports@latest
+mkdir -p ~/tn-py && cd ~/tn-py
+python3.12 -m venv .venv
+rm -rf sdk-py-src
+git clone --depth 1 --branch v0.7.14 https://github.com/trufnetwork/sdk-py.git sdk-py-src
+.venv/bin/pip install setuptools wheel setuptools-scm pybindgen
+PATH="$PWD/.venv/bin:$PATH" GOTOOLCHAIN=go1.25.3 .venv/bin/pip install --no-build-isolation ./sdk-py-src
+.venv/bin/python -c "import trufnetwork_sdk_py; print('sdk ok')"
+```
+
+</Tab>
+<Tab title="macOS">
+
+```bash
+brew install python@3.12
+export PATH="$HOME/go/bin:/usr/local/go/bin:$PATH"
+GOTOOLCHAIN=go1.24.1 go install github.com/go-python/gopy@v0.4.10
+go install golang.org/x/tools/cmd/goimports@latest
+mkdir -p ~/tn-py && cd ~/tn-py
+"$(brew --prefix python@3.12)/bin/python3.12" -m venv .venv
+rm -rf sdk-py-src
+git clone --depth 1 --branch v0.7.14 https://github.com/trufnetwork/sdk-py.git sdk-py-src
+.venv/bin/pip install setuptools wheel setuptools-scm pybindgen
+PATH="$PWD/.venv/bin:$PATH" GOTOOLCHAIN=go1.25.3 .venv/bin/pip install --no-build-isolation ./sdk-py-src
+.venv/bin/python -c "import trufnetwork_sdk_py; print('sdk ok')"
+```
+
+</Tab>
+</Tabs>
+
+The Ubuntu block was built and tested on x86-64. The ARM build uses the same commands, but it was not run on ARM hardware. The macOS block was not run. Why Go 1.24.1 for `gopy`: the `gopy` v0.4.10 tool does not compile on newer Go releases.
+
+## Go
+
+The Go SDK needs Go 1.25 or later. Ubuntu's own `golang` package is older, so the block downloads the official release for your operating system and processor into `/usr/local/go`. The same block works on Ubuntu and macOS, on Intel, AMD and ARM.
+
+```bash
+GO_VERSION=1.27.5
+OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+case "$(uname -m)" in
+  x86_64) ARCH=amd64 ;;
+  aarch64 | arm64) ARCH=arm64 ;;
+esac
+if [ "$OS" = linux ]; then
+  sudo apt-get update
+  sudo apt-get install -y curl ca-certificates
+fi
+curl -fsSL "https://go.dev/dl/go${GO_VERSION}.${OS}-${ARCH}.tar.gz" -o /tmp/go.tar.gz
+sudo rm -rf /usr/local/go
+sudo tar -C /usr/local -xzf /tmp/go.tar.gz
+sudo mkdir -p /usr/local/bin
+sudo ln -sf /usr/local/go/bin/go /usr/local/bin/go
+mkdir -p ~/tn-go && cd ~/tn-go
+[ -f go.mod ] || go mod init tn-go
+go get github.com/trufnetwork/sdk-go@v0.7.10
+go version
+```
+
+Your project is `~/tn-go`. Run a program with `go run <file>` from that folder. The first run downloads the packages the program needs, which takes a minute.
+
+## Run an example
+
+Each example page names the file for every language. Save the program under that name in your project folder, in any editor. For example, `nano ~/tn-js/check.js` opens one: paste the program, press Ctrl+O, Enter, then Ctrl+X.
+
+Then run it from the project folder. The run commands for the program below are:
 
 <CodeGroup>
 
 ```bash JavaScript
-npm install @trufnetwork/sdk-js ethers
+. ~/tn-env.sh && cd ~/tn-js && node check.js
 ```
 
 ```bash Python
-# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
-pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python check.py
 ```
 
 ```bash Go
-# Needs Go 1.25 or later.
-go get github.com/trufnetwork/sdk-go@v0.7.10
+. ~/tn-env.sh && cd ~/tn-go && go run check.go
 ```
 
 </CodeGroup>
 
-On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
-
-The SDKs are open source: [sdk-js](https://github.com/trufnetwork/sdk-js), [sdk-py](https://github.com/trufnetwork/sdk-py) and [sdk-go](https://github.com/trufnetwork/sdk-go). Current releases are listed in the [fact sheet](/reference/fact-sheet#sdk-versions).
-
 ## Connect to a node
 
-The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart), then the [node operator guide](/node-operator-guide) for details) or use one run by someone you trust. The public gateway is being retired, so do not build on it. If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
+The SDKs talk to a TRUF.NETWORK node. Run your own node, starting with the [node quickstart](/node/quickstart) and then the [node operator guide](/node-operator-guide), or use one run by someone you trust. The public gateway is being retired, so do not build on it. If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
 
-Treat the node address as a setting. Every example in these docs reads it from the `TN_NODE_URL` environment variable and falls back to `http://localhost:8484`, the default for your own node.
-
-```bash
-export TN_NODE_URL=http://localhost:8484
-```
+Treat the node address as a setting. Every example in these docs reads it from `TN_NODE_URL` and falls back to `http://localhost:8484`, the default for your own node. To point at another node, edit that line in `~/tn-env.sh` and run `. ~/tn-env.sh` again.
 
 ### Mainnet and testnet
 
@@ -49,32 +274,20 @@ A node follows one network. The network decides which tokens you use and, in Jav
 | Market collateral bridge | `eth_usdc` or `eth_truf` | `hoodi_tt2` |
 | Ethereum side | Ethereum | Hoodi |
 
-The JavaScript examples ask the node for its chain id with `NodeTNClient.getDefaultChainId(endpoint)`, so the same code runs on both networks. The Python and Go clients find it themselves. Contract addresses are in the [fact sheet](/reference/fact-sheet#contract-addresses).
-
-## Create and store a key
-
-A key is 32 random bytes, written as 64 hex characters. Anyone who has it controls the wallet, so keep it out of your code, your shell history and your repository. Create one and save it to a file only you can read.
-
-```bash
-openssl rand -hex 32 > tn.key
-chmod 600 tn.key
-export TN_PRIVATE_KEY=$(cat tn.key)
-```
-
-The examples read `TN_PRIVATE_KEY`. In production, load it from your secret manager instead of a file. The address that goes with the key is what the network sees. The program below prints it.
+The JavaScript examples ask the node for its chain id with `NodeTNClient.getDefaultChainId(endpoint)`, so the same code runs on both networks. The Python and Go clients find it themselves. Contract addresses are in the [fact sheet](/reference/fact-sheet#contract-addresses) and on [networks](/reference/networks).
 
 ## Fund the wallet
 
-A write costs tokens on the network, not on Ethereum. You get them by depositing to the network's bridge from Ethereum. The [bridging page](/sdk/bridging) shows how, in code.
+A write costs tokens on the network, not on Ethereum. You get them by depositing to the network's bridge from Ethereum.
 
-- **Testnet.** Get Hoodi ETH from a faucet for gas, mint the open test tokens TT and TT2 with `mint(uint256)`, then deposit them. The steps are in the [testnet funding guide](https://github.com/trufnetwork/node/blob/main/docs/testnet-wallet-funding.md). TT pays fees and TT2 backs market orders.
+- **Testnet.** The quickstart has every step: [get free test tokens](/quickstart#2-get-free-test-tokens). You get Hoodi ETH from a faucet, mint the open test tokens TT and TT2, and deposit them. TT pays fees and TT2 backs market orders.
 - **Mainnet.** Deposit \$TRUF for fees and USDC or \$TRUF for market collateral. See [get the \$TRUF token](/token-governance/get-truf-token).
 
 Reads cost nothing and need no funds.
 
 ## Check the connection
 
-This program connects with your key, then prints your address and your test \$TRUF balance on the network. On mainnet, use the `eth_truf` bridge.
+Save this program as `~/tn-js/check.js`, `~/tn-py/check.py` or `~/tn-go/check.go`. It connects with your key, then prints your address and your test \$TRUF balance on the network. On mainnet, use the `eth_truf` bridge.
 
 <CodeGroup>
 
@@ -158,41 +371,46 @@ func main() {
 
 ### What you get back
 
-On testnet, with a new key that has no funds:
+This is the real output of the three programs, run on testnet with a wallet that holds test tokens:
 
 <CodeGroup>
 
 ```text JavaScript
 address: 0xCd47864148230895C836682bcB430D8EC6954719
 chain id: testnet-v1
-balance: 0
+balance: 2363000000000000000000
 ```
 
 ```text Python
 address: 0xcd47864148230895c836682bcb430d8ec6954719
-balance: 0
+balance: 2363000000000000000000
 ```
 
 ```text Go
 address: 0xcd47864148230895c836682bcb430d8ec6954719
-balance: 0
+balance: 2363000000000000000000
 ```
 
 </CodeGroup>
 
-The balance is in wei, so `1000000000000000000` is 1 token. A balance of 0 is fine for reads.
+The balance is in wei, so `1000000000000000000` is 1 token. A balance of 0 is fine for reads. The Python and Go clients print the address in lower case. The first Go run also prints a few `go: downloading` lines.
 
 ## Common errors
 
 | Error | Cause | Fix |
 | --- | --- | --- |
-| `KeyError: 'TN_PRIVATE_KEY'`, or an empty key in JavaScript or Go | The variable is not set in this shell. | Export it, as above. |
+| `KeyError: 'TN_PRIVATE_KEY'`, or an empty key in JavaScript or Go | The variable is not set in this terminal. | Run `. ~/tn-env.sh`. |
 | `connect ECONNREFUSED` or `connection refused` | Nothing is listening at `TN_NODE_URL`. | Start your node and check the URL. See the [node quickstart](/node/quickstart). |
 | `Chain ID mismatch` (JavaScript) | You passed a chain id that does not match the node. | Use `getDefaultChainId(endpoint)`, as in the example. |
-| `Insufficient balance` on a write | The wallet holds too little of the fee token. | Fund the wallet, then check it with the program above. |
+| `Insufficient balance` on a write | The wallet holds too little of the fee token. | [Get test tokens](/quickstart#2-get-free-test-tokens), then check the balance with the program above. |
+| `ImportError: libpython3.12.so.1.0` | The Python wheel cannot find the Python library. | Install it: `sudo apt-get install -y libpython3.12-dev`. |
+| `missing go.sum entry` | `GOFLAGS` is not set in this terminal. | Run `. ~/tn-env.sh`, then run the program again. |
+| `No prebuilt wheel` | You are on Linux ARM or an Intel Mac. | [Build from source](#build-the-python-sdk-from-source). |
 
 ## Next
 
 - [Read stream data](/sdk/read-streams) needs no funds.
 - [Publish stream data](/sdk/publish-streams) is your first write.
 - [Bridge tokens](/sdk/bridging) covers deposits and withdrawals.
+
+The SDKs are open source: [sdk-js](https://github.com/trufnetwork/sdk-js), [sdk-py](https://github.com/trufnetwork/sdk-py) and [sdk-go](https://github.com/trufnetwork/sdk-go). Current releases are in the [fact sheet](/reference/fact-sheet#sdk-versions).

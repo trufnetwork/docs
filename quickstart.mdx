@@ -3,60 +3,121 @@ title: "Quickstart"
 description: "On the testnet, make a key, fund it with free test tokens, then read a stream, publish one and place an order."
 ---
 
-This quickstart takes you through one read, one write and one trade on the testnet. Nothing here uses real money. Allow about half an hour, most of it spent waiting for faucet and bridge steps.
+This quickstart takes you through one read, one write and one trade on the testnet. Nothing here uses real money. Allow about half an hour, most of it spent waiting for the faucet and the bridge.
 
 ## What you need
 
+- A fresh Ubuntu 22.04 or 24.04 machine, or a Mac, with a terminal and `sudo`.
 - A TRUF.NETWORK testnet node. [Run one](/node/quickstart) and note its address. It is `http://localhost:8484` by default.
-- One of: Node.js 18 or later, Python 3.12, or Go 1.25 or later.
-- A few minutes at a faucet. You need test ETH on Hoodi for gas.
+- A browser, for one faucet request.
 
-## 1. Make a key
+Paste every block into the same terminal, in order.
 
-A key is 32 random bytes. Make one and keep it in a file only you can read.
+## 1. Set up your machine
 
-```bash
-openssl rand -hex 32 > tn.key
-chmod 600 tn.key
-export TN_PRIVATE_KEY=$(cat tn.key)
-export TN_NODE_URL=http://localhost:8484
-```
+[Set up the SDK](/sdk/setup) installs everything. Do two things there.
 
-Never share this key or commit it. The wallet address that goes with it is printed by the program in [set up the SDK](/sdk/setup#check-the-connection).
+1. Run [make a key and set your environment](/sdk/setup#make-a-key-and-set-your-environment). It makes your key and sets `TN_PRIVATE_KEY`, `TN_NODE_URL` and `ETH_RPC_URL`.
+2. Install one language: [JavaScript](/sdk/setup#javascript), [Python](/sdk/setup#python) or [Go](/sdk/setup#go). On a Mac, run the [Homebrew block](/sdk/setup#install-homebrew-macos-only) first.
+
+Never share your key or commit it.
 
 ## 2. Get free test tokens
 
-The testnet uses two test tokens on the Hoodi test network. TT pays fees on TRUF.NETWORK. TT2 backs market orders. Both have an open `mint(uint256)`, so anyone can mint them.
+The testnet uses two test tokens on the Hoodi test network. TT pays fees on TRUF.NETWORK. TT2 backs market orders. Both have an open `mint(uint256)`, so anyone can mint them. The addresses are on [networks](/reference/networks) and in the [fact sheet](/reference/fact-sheet#contract-addresses).
 
-1. Get Hoodi ETH for gas from the [Google Cloud Hoodi faucet](https://cloud.google.com/application/web3/faucet/ethereum/hoodi).
-2. Mint TT and TT2 to your address. The [testnet funding guide](https://github.com/trufnetwork/node/blob/main/docs/testnet-wallet-funding.md) has the exact `cast` commands and token addresses.
-3. Deposit them to TRUF.NETWORK, using the web bridge at [truf.network](https://truf.network/account/bridge?test=true) or the code in [bridge tokens](/sdk/bridging#deposit-from-ethereum).
+<Steps>
+<Step title="Install Foundry">
 
-Check that both balances arrived with [the balance program](/sdk/bridging#check-balances). Writes need about a hundred TT for a stream, plus a little more for each insert, and orders need TT2.
+Foundry's `cast` tool sends the Ethereum transactions. The block calls it by its full path, so you do not need to reload your shell.
 
-## 3. Install the SDK
+<Tabs>
+<Tab title="Ubuntu">
 
-<CodeGroup>
-
-```bash JavaScript
-npm install @trufnetwork/sdk-js ethers
+```bash
+sudo apt-get update
+sudo apt-get install -y curl ca-certificates git
+curl -L https://foundry.paradigm.xyz | bash
+~/.foundry/bin/foundryup
+~/.foundry/bin/cast --version
 ```
 
-```bash Python
-# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
-pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
+</Tab>
+<Tab title="macOS">
+
+```bash
+curl -L https://foundry.paradigm.xyz | bash
+~/.foundry/bin/foundryup
+~/.foundry/bin/cast --version
 ```
 
-```bash Go
-# Needs Go 1.25 or later.
-go get github.com/trufnetwork/sdk-go@v0.7.10
+</Tab>
+</Tabs>
+
+</Step>
+<Step title="Save the token addresses and show your address">
+
+The block saves the testnet addresses to a small script, then prints your wallet address.
+
+```bash
+cat > ~/tn-testnet.sh <<'EOF'
+export CAST=~/.foundry/bin/cast
+export TT=0x263ce78fef26600e4e428cebc91c2a52484b4fbf
+export TT2=0x1591DeAa21710E0BA6CC1b15F49620C9F65B2dEd
+export TT_BRIDGE=0x878d6aaeb6e746033f50b8dc268d54b4631554e7
+export TT2_BRIDGE=0x80D9B3b6941367917816d36748C88B303f7F1415
+EOF
+. ~/tn-env.sh && . ~/tn-testnet.sh
+export ADDRESS=$($CAST wallet address --private-key "$TN_PRIVATE_KEY")
+echo "your address: $ADDRESS"
 ```
 
-</CodeGroup>
+</Step>
+<Step title="Get Hoodi ETH for gas">
 
-On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
+Open the [Google Cloud Hoodi faucet](https://cloud.google.com/application/web3/faucet/ethereum/hoodi), enter the address from the last step, and request ETH. Then run this block. Run it again until it shows more than 0.
 
-## 4. Read, write and trade
+```bash
+. ~/tn-env.sh && . ~/tn-testnet.sh
+$CAST balance "$($CAST wallet address --private-key "$TN_PRIVATE_KEY")" --ether --rpc-url "$ETH_RPC_URL"
+```
+
+</Step>
+<Step title="Mint TT and TT2">
+
+Each command prints the transaction hash and `status 1 (success)` when it worked.
+
+```bash
+. ~/tn-env.sh && . ~/tn-testnet.sh
+$CAST send $TT "mint(uint256)" 1000ether --rpc-url "$ETH_RPC_URL" --private-key "$TN_PRIVATE_KEY" | grep -E '^(status|transactionHash)'
+$CAST send $TT2 "mint(uint256)" 1000ether --rpc-url "$ETH_RPC_URL" --private-key "$TN_PRIVATE_KEY" | grep -E '^(status|transactionHash)'
+```
+
+</Step>
+<Step title="Deposit them to TRUF.NETWORK">
+
+A deposit has two steps for each token. You approve the bridge contract to take the tokens, then you call its `deposit(uint256,address)` with the amount and the address that receives the tokens on the network. The [bridging page](/sdk/bridging#deposit-from-ethereum) does the same in code.
+
+```bash
+. ~/tn-env.sh && . ~/tn-testnet.sh
+ADDRESS=$($CAST wallet address --private-key "$TN_PRIVATE_KEY")
+$CAST send $TT "approve(address,uint256)" $TT_BRIDGE 1000ether --rpc-url "$ETH_RPC_URL" --private-key "$TN_PRIVATE_KEY" | grep -E '^(status|transactionHash)'
+$CAST send $TT_BRIDGE "deposit(uint256,address)" 1000ether "$ADDRESS" --rpc-url "$ETH_RPC_URL" --private-key "$TN_PRIVATE_KEY" | grep -E '^(status|transactionHash)'
+$CAST send $TT2 "approve(address,uint256)" $TT2_BRIDGE 1000ether --rpc-url "$ETH_RPC_URL" --private-key "$TN_PRIVATE_KEY" | grep -E '^(status|transactionHash)'
+$CAST send $TT2_BRIDGE "deposit(uint256,address)" 1000ether "$ADDRESS" --rpc-url "$ETH_RPC_URL" --private-key "$TN_PRIVATE_KEY" | grep -E '^(status|transactionHash)'
+```
+
+</Step>
+<Step title="Check that both balances arrived">
+
+The balance shows up on TRUF.NETWORK after the bridge sees the deposit, which usually takes a few minutes. In testing it took about three minutes. Save the [balance program](/sdk/bridging#check-balances) and run it until `hoodi_tt` and `hoodi_tt2` both show 1000.0 (Go prints the amount in wei).
+
+</Step>
+</Steps>
+
+Writes need about a hundred TT for a stream, plus a little more for each insert, and orders need TT2.
+
+## 3. Read, write and trade
 
 The program does three things in order. It reads the latest value of a stream that a testnet market asks about. It creates your own stream and inserts a record. It places a small buy order on an open market. Each step has its own page with more detail.
 
@@ -92,7 +153,7 @@ const { data: latest } = await client.loadAction().getRecord(feed);
 console.log("latest value:", latest);
 
 // 2. Write: create your own stream and add a record to it.
-const streamId = await StreamId.generate("quickstart_stream");
+const streamId = await StreamId.generate(`quickstart_${now}`);
 const deployed = await client.deployStream(streamId, StreamType.Primitive);
 await client.waitForTx(deployed.data.tx_hash);
 const inserted = await client.loadPrimitiveAction().insertRecord({
@@ -136,7 +197,7 @@ latest = client.get_records(
 print("latest value:", latest)
 
 # 2. Write: create your own stream and add a record to it.
-stream_id = generate_stream_id("quickstart_stream")
+stream_id = generate_stream_id(f"quickstart_{now}")
 client.deploy_stream(stream_id)
 client.insert_record(stream_id, {"date": now, "value": 42})
 print("wrote a record to", stream_id)
@@ -211,7 +272,7 @@ func main() {
 	}
 
 	// 2. Write: create your own stream and add a record to it.
-	streamID := util.GenerateStreamId("quickstart_stream")
+	streamID := util.GenerateStreamId(fmt.Sprintf("quickstart_%d", now))
 	tx, err := client.DeployStream(ctx, streamID, types.StreamTypePrimitive)
 	if err != nil {
 		log.Fatal(err)
@@ -254,11 +315,53 @@ func main() {
 
 </CodeGroup>
 
+Save the program as `~/tn-js/quickstart.js`, `~/tn-py/quickstart.py` or `~/tn-go/quickstart.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node quickstart.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python quickstart.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run quickstart.go
+```
+
+</CodeGroup>
+
+The stream name has the time in it, so you can run the program again.
+
 ### What you get back
 
-Each step prints one line: `latest value`, then `wrote a record to` followed by your new stream id, then `order placed on market` with the market id.
+Each step prints one line: `latest value`, then `wrote a record to` followed by your new stream id, then `order placed on market` with the market id. This is the real output on testnet with a funded wallet. Your stream id and market id will differ.
 
-On a wallet with no tokens, the read works and the write is refused. This is the real output, run on testnet:
+<CodeGroup>
+
+```text JavaScript
+latest value: [ { eventTime: '1797454800', value: '0.025416000000000000' } ]
+wrote a record to st0db972a9880a683fd69bf6579640fb
+order placed on market 108599
+```
+
+```text Python
+latest value: [StreamRecord(EventTime='1797454800', Value=0.025416)]
+wrote a record to st6c2e06579b1de04cfa21b2b3b7e0ad
+order placed on market 108599
+```
+
+```text Go
+latest value: 1797454800 0.025416000000000000
+wrote a record to st71e6142e57ba45e75662ddcc09249e
+order placed on market 108599
+```
+
+</CodeGroup>
+
+On a wallet with no tokens, the read works and the write is refused:
 
 <CodeGroup>
 
@@ -279,14 +382,14 @@ transaction failed: ERROR: Insufficient balance for stream creation. Required: 1
 
 </CodeGroup>
 
-Once you fund the wallet, the write and the order go through.
-
 ## Common errors
 
 | Error | Cause | Fix |
 | --- | --- | --- |
 | `Insufficient balance for stream creation` | The wallet holds too little TT on the network. | Deposit more. See [bridge tokens](/sdk/bridging). |
 | `Insufficient balance. Required: ... base units` on the order | The wallet holds too little TT2. | Mint and deposit TT2. |
+| `cast: command not found` | The shell does not know `cast`. | Call it by its full path, `~/.foundry/bin/cast`, as the blocks do. |
+| `insufficient funds for gas` | The wallet has no Hoodi ETH. | Use the faucet in step 2, then check the balance. |
 | `connection refused` | Your node is not running at `TN_NODE_URL`. | Start it. See [run a node](/node/quickstart). |
 
 ## Next

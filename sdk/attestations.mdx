@@ -5,49 +5,13 @@ description: "Request a signed attestation of a stream value and read and verify
 
 Requesting an attestation is generally for using TRUF.NETWORK data on other, external blockchains as an oracle. The network executes a query, then a validator signs the result. A contract on another chain can verify that signature and trust the value.
 
-A request costs 40 \$TRUF on mainnet, paid to the block leader. See [fees](/trading/fees). Markets on TRUF.NETWORK do not need readers to request attestations. The network's settlement extension does it, as [settlement](/trading/settlement) explains.
+A request costs 40 \$TRUF on mainnet, paid to the block leader. See the [network fees table](/reference/fact-sheet#network-fees). The network attests markets on its own, so you never request an attestation for a market.
 
-An attestation is a signed record of one query result. It holds the data provider, the stream, the action that ran, its arguments and the result. The node signs it with the same kind of key as an Ethereum wallet, so an Ethereum contract can check it. The signing key is the node leader's. Today the signature comes from a single validator, and your consumer decides which validator addresses it trusts.
+An attestation is a signed record of one query result. It holds the data provider, the stream, the action that ran, its arguments and the result. The node signs it with the same kind of key as an Ethereum wallet, so an Ethereum contract can check it. The signing key is the node leader's. Today the signature comes from a single validator, and your consumer decides which validator addresses it trusts. To find the current signing address, see [find the signing address](/reference/networks#find-the-signing-address).
 
 ## Before you start
 
-Install the SDK for your language.
-
-<CodeGroup>
-
-```bash JavaScript
-npm install @trufnetwork/sdk-js ethers
-```
-
-```bash Python
-# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
-pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
-```
-
-```bash Go
-# Needs Go 1.25 or later.
-go get github.com/trufnetwork/sdk-go@v0.7.10
-```
-
-</CodeGroup>
-
-On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
-
-The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
-
-```bash
-export TN_NODE_URL=http://localhost:8484
-```
-
-If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
-
-### About the signer
-
-A write is a transaction, so your key signs it and your wallet on the network pays the fee. The examples read the key from the `TN_PRIVATE_KEY` environment variable: 64 hex characters, no `0x`. Never put a key in your code. [Set up the SDK](/sdk/setup) shows how to make a key and fund it.
-
-```bash
-export TN_PRIVATE_KEY=<your key>
-```
+Finish [set up the SDK](/sdk/setup) for your language, then [get free test tokens](/quickstart#2-get-free-test-tokens). A write needs tokens in your wallet on the network.
 
 ## Request an attestation
 
@@ -70,9 +34,9 @@ const client = new NodeTNClient({
 
 const action = client.loadAttestationAction();
 
-// Bitcoin price stream on mainnet. Attest its latest record.
-const dataProvider = "0x7f573e177ee7ec50eb5dee59478285054e4e74e7";
-const streamId = "stb1b6c6284481292be9fe984350233d";
+// A testnet stream. Attest its latest record.
+const dataProvider = "0x373A2e33FE142E81A2767ee5398ECE79c017E4eb";
+const streamId = "st79443fb3876b1ac1e19cd1f8adcff0";
 const now = Math.floor(Date.now() / 1000);
 
 // 1. Request it. The arguments start with the same provider and stream id.
@@ -88,7 +52,7 @@ await client.waitForTx(requestTxId);
 console.log("request tx:", requestTxId);
 
 // 2. The node signs a few seconds later. Try again until it is ready.
-for (let attempt = 0; attempt < 15; attempt++) {
+for (let attempt = 0; attempt < 30; attempt++) {
   try {
     const signed = await action.getSignedAttestation({ requestTxId });
     if (signed.payload.length > 65) {
@@ -111,9 +75,9 @@ from trufnetwork_sdk_py.client import TNClient
 endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
 client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
 
-# Bitcoin price stream on mainnet. Attest its latest record.
-data_provider = "0x7f573e177ee7ec50eb5dee59478285054e4e74e7"
-stream_id = "stb1b6c6284481292be9fe984350233d"
+# A testnet stream. Attest its latest record.
+data_provider = "0x373A2e33FE142E81A2767ee5398ECE79c017E4eb"
+stream_id = "st79443fb3876b1ac1e19cd1f8adcff0"
 now = int(time.time())
 
 # 1. Request it. The arguments start with the same provider and stream id.
@@ -128,7 +92,7 @@ request_tx_id = client.request_attestation(
 print("request tx:", request_tx_id)
 
 # 2. The node signs a few seconds later. Try again until it is ready.
-for _ in range(15):
+for _ in range(30):
     try:
         signed = client.get_signed_attestation(request_tx_id)
         if len(signed) > 65:
@@ -176,9 +140,9 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// Bitcoin price stream on mainnet. Attest its latest record.
-	dataProvider := "0x7f573e177ee7ec50eb5dee59478285054e4e74e7"
-	streamID := "stb1b6c6284481292be9fe984350233d"
+	// A testnet stream. Attest its latest record.
+	dataProvider := "0x373A2e33FE142E81A2767ee5398ECE79c017E4eb"
+	streamID := "st79443fb3876b1ac1e19cd1f8adcff0"
 	now := time.Now().Unix()
 
 	// 1. Request it. The arguments start with the same provider and stream id.
@@ -205,7 +169,7 @@ func main() {
 	}
 
 	// 2. The node signs a few seconds later. Try again until it is ready.
-	for attempt := 0; attempt < 15; attempt++ {
+	for attempt := 0; attempt < 30; attempt++ {
 		signed, err := attestations.GetSignedAttestation(ctx, types.GetSignedAttestationInput{RequestTxID: request.RequestTxID})
 		if err == nil && len(signed.Payload) > 65 {
 			fmt.Println("signed attestation:", len(signed.Payload), "bytes")
@@ -215,6 +179,24 @@ func main() {
 	}
 	log.Fatal("not signed in time")
 }
+```
+
+</CodeGroup>
+
+Save the program as `~/tn-js/attest-request.js`, `~/tn-py/attest-request.py` or `~/tn-go/attest-request.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node attest-request.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python attest-request.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run attest-request.go
 ```
 
 </CodeGroup>
@@ -374,6 +356,24 @@ func main() {
 
 </CodeGroup>
 
+Save the program as `~/tn-js/attest-verify.js`, `~/tn-py/attest-verify.py` or `~/tn-go/attest-verify.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && export ATTESTATION_TX_ID=<the request tx from the last program> && cd ~/tn-js && node attest-verify.js
+```
+
+```bash Python
+. ~/tn-env.sh && export ATTESTATION_TX_ID=<the request tx from the last program> && cd ~/tn-py && .venv/bin/python attest-verify.py
+```
+
+```bash Go
+. ~/tn-env.sh && export ATTESTATION_TX_ID=<the request tx from the last program> && cd ~/tn-go && go run attest-verify.go
+```
+
+</CodeGroup>
+
 ## Parameters
 
 | Input | JavaScript | Python | Go | Meaning |
@@ -395,7 +395,7 @@ Differences between the SDKs:
 
 ## What you get back
 
-The lookup program prints who signed the attestation, what it covered and its result. This is a real testnet run. The id is a market settlement attestation:
+The lookup program prints who signed the attestation, what it covered and its result. This is a real testnet run. The id is the request transaction of an attestation of the latest record of a testnet stream:
 
 <CodeGroup>
 
@@ -403,47 +403,49 @@ The lookup program prints who signed the attestation, what it covered and its re
 signed by: 0x231ea6C42aD77036237EF1C6398b76D0afc7Fd9e
 provider: 0x373a2e33fe142e81a2767ee5398ece79c017e4eb
 stream: st79443fb3876b1ac1e19cd1f8adcff0
-action id: 16
-result: [ { values: [ '1797454800', '0' ] } ]
+action id: 4
+result: [ { values: [ '1797454800', '0.025416' ] } ]
 ```
 
 ```text Python
 signed by: 0x231ea6c42ad77036237ef1c6398b76d0afc7fd9e
 provider: 0x373a2e33fe142e81a2767ee5398ece79c017e4eb
 stream: st79443fb3876b1ac1e19cd1f8adcff0
-action id: 16
-result: [{'values': ['1797454800', '0']}]
+action id: 4
+result: [{'values': ['1797454800', '0.025416']}]
 ```
 
 ```text Go
 signed by: 0x231ea6c42ad77036237ef1c6398b76d0afc7fd9e
 provider: 0x373a2e33fe142e81a2767ee5398ece79c017e4eb
 stream: st79443fb3876b1ac1e19cd1f8adcff0
-action id: 16
-result: [{[1797454800 0]}]
+action id: 4
+result: [{[1797454800 0.025416]}]
 ```
 
 </CodeGroup>
 
-The result is a list of rows. Each row holds an event time and a value. Here the action id 16 is `value_in_range_v2`, a market outcome action. Its value is `1` for YES, `0` for NO and `-1` for an invalid outcome. For a record query such as `get_last_record`, the row holds the record's event time and its value.
+The result is a list of rows. Each row holds an event time and a value. Here the action id 4 is `get_last_record`, so the row is the record's event time and its value.
 
 To check the signature in a Solidity contract, use the [TrufAttestation library](https://github.com/trufnetwork/evm-contracts/blob/main/docs/AttestationLibrary.md).
 
-On testnet with an empty wallet, the request program is refused when it reaches the fee check. This is the real output:
+The request program prints the id of the request transaction, then the size of the signed attestation. This is the real output. Your transaction ids will differ.
 
 <CodeGroup>
 
 ```text JavaScript
-Error: Transaction failed: status 200 : log message ERROR: Insufficient balance for attestation. Required: 40 TRUF
+request tx: fa3884bab2d2f20ef4ffabfdbc459bd86a893fc3e2c8c057a7bb4d54f7ce2527
+signed attestation: 584 bytes
 ```
 
 ```text Python
-RuntimeError: transaction failed: ERROR: Insufficient balance for attestation. Required: 40 TRUF
+request tx: 9e2880694741422236c8b873fae90a97d06d60865123f5dcff242fac943a15ff
+signed attestation: 579 bytes
 ```
 
 ```text Go
-request tx: f569c45019ab7c26295c47a0c3c06fcdc07684a062d45c95830b85ffe6578e23
-transaction failed: ERROR: Insufficient balance for attestation. Required: 40 TRUF
+request tx: 737c91e3a16b4d70f53f8336a00805fdcc8838720a1f8659e223a2a66bd3bbfe
+signed attestation: 579 bytes
 ```
 
 </CodeGroup>

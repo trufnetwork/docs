@@ -5,43 +5,11 @@ description: "Check how a market ended, learn who is paid, and settle a market b
 
 After a market's settle time, a signed attestation of its stream decides the result. The network settles markets for you, so you rarely need to do anything. This page shows how to check a result and how to settle by hand. For the rules, see [trading settlement](/trading/settlement) and the [fact sheet](/reference/fact-sheet#markets).
 
-## Check the result
-
 ## Before you start
 
-Install the SDK for your language.
+Finish [set up the SDK](/sdk/setup) for your language. Reads need no funds.
 
-<CodeGroup>
-
-```bash JavaScript
-npm install @trufnetwork/sdk-js ethers
-```
-
-```bash Python
-# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
-pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
-```
-
-```bash Go
-# Needs Go 1.25 or later.
-go get github.com/trufnetwork/sdk-go@v0.7.10
-```
-
-</CodeGroup>
-
-On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
-
-The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
-
-```bash
-export TN_NODE_URL=http://localhost:8484
-```
-
-If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
-
-### About the signer
-
-The SDK clients require a signing key when you create them, even for reads. A read is not a transaction, so the key never needs funds and nothing is charged. The examples create a throwaway key each run and never save it. Never put a key in your code.
+## Check the result
 
 The program prints the latest settled markets with their results, then an open market that has not settled.
 
@@ -179,6 +147,24 @@ func main() {
 
 </CodeGroup>
 
+Save the program as `~/tn-js/settle-status.js`, `~/tn-py/settle-status.py` or `~/tn-go/settle-status.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node settle-status.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python settle-status.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run settle-status.go
+```
+
+</CodeGroup>
+
 ### What you get back
 
 This is a real testnet run. All three languages print the same, apart from how each writes a boolean:
@@ -186,24 +172,24 @@ This is a real testnet run. All three languages print the same, apart from how e
 <CodeGroup>
 
 ```text JavaScript
+market 108600: YES, settled at 1797488700
 market 108581: NO, settled at 1797456604
 market 108580: NO, settled at 1797456603
-market 108579: YES, settled at 1797456602
-market 108596: settled=false, settles at 1797714900
+market 108599: settled=false, settles at 1797576514
 ```
 
 ```text Python
+market 108600: YES, settled at 1797488700
 market 108581: NO, settled at 1797456604
 market 108580: NO, settled at 1797456603
-market 108579: YES, settled at 1797456602
-market 108596: settled=False, settles at 1797714900
+market 108599: settled=False, settles at 1797576514
 ```
 
 ```text Go
+market 108600: YES, settled at 1797488700
 market 108581: NO, settled at 1797456604
 market 108580: NO, settled at 1797456603
-market 108579: YES, settled at 1797456602
-market 108596: settled=false, settles at 1797714900
+market 108599: settled=false, settles at 1797576514
 ```
 
 </CodeGroup>
@@ -223,11 +209,7 @@ There is nothing to claim. The market pays winners in the same transaction that 
 
 ## Settle by hand
 
-Anyone can settle a market once its settle time has passed and a signed attestation taken at or after that time exists. The network does it automatically, so use this only if you want to settle sooner than the network does, or to settle a market you created on your own node. The call needs a funded wallet for the transaction.
-
-```bash
-export MARKET_ID=<market id>
-```
+This is optional. The network attests and settles every market for you, so you do not need to do anything. The call is open to anyone, and it works once the network's own attestation of the market exists. Until then the node answers that the attestation is not found or not signed yet. The call needs a funded wallet for the transaction.
 
 <CodeGroup>
 
@@ -329,7 +311,43 @@ func main() {
 
 </CodeGroup>
 
-On testnet, trying this on an open market is refused, because its settle time has not come. This is the real output:
+Save the program as `~/tn-js/settle-now.js`, `~/tn-py/settle-now.py` or `~/tn-go/settle-now.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && export MARKET_ID=<market id> && cd ~/tn-js && node settle-now.js
+```
+
+```bash Python
+. ~/tn-env.sh && export MARKET_ID=<market id> && cd ~/tn-py && .venv/bin/python settle-now.py
+```
+
+```bash Go
+. ~/tn-env.sh && export MARKET_ID=<market id> && cd ~/tn-go && go run settle-now.go
+```
+
+</CodeGroup>
+
+On success the program prints `market <id> settled`. This is the real output on testnet, one market for each language, each run after the market's settle time and after the network's attestation existed:
+
+<CodeGroup>
+
+```text JavaScript
+market 108601 settled
+```
+
+```text Python
+market 108602 settled
+```
+
+```text Go
+market 108603 settled
+```
+
+</CodeGroup>
+
+Before that, the call is refused:
 
 <CodeGroup>
 
@@ -352,11 +370,11 @@ transaction failed: ERROR: Settlement time not yet reached. settle_time: 1797714
 | Error | Cause | Fix |
 | --- | --- | --- |
 | `Settlement time not yet reached` | The market's settle time is still in the future. | Wait. |
-| An error that no attestation exists | No signed attestation was taken at or after the settle time. | Wait for the network's settlement, or request one. See [attestations](/sdk/attestations). |
+| `Attestation not found for market hash` or `Attestation not yet signed by validator` | The network has not yet attested the market after its settle time. On testnet this took 7 to 30 minutes in testing. | The network attests and settles the market. Wait. |
 | The market is already settled | Someone settled it first. | Read its result with the first program. |
 
 ## Next
 
-- [Attestations](/sdk/attestations) explains the signed result that decides a market.
+- [Attestations](/sdk/attestations) gets a signed value for any stream, to use in a contract on another chain.
 - [Orders](/sdk/orders) covers trading before settlement.
 - [Bridge tokens](/sdk/bridging) moves your winnings to Ethereum.

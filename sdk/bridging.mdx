@@ -7,49 +7,30 @@ Tokens live on Ethereum, or Hoodi for the testnet, and on TRUF.NETWORK. A bridge
 
 Bridge names and contract addresses are in the [fact sheet](/reference/fact-sheet#contract-addresses). On testnet, `hoodi_tt` carries the test \$TRUF token that pays fees and `hoodi_tt2` carries the test USDC token that backs market orders. On mainnet, `eth_truf` and `eth_usdc` do the same jobs.
 
-## Check balances
-
 ## Before you start
 
-Install the SDK for your language.
+Finish [set up the SDK](/sdk/setup) for your language. The deposit and withdraw examples also use an Ethereum library. Install it for your language in the same terminal:
 
 <CodeGroup>
 
 ```bash JavaScript
-npm install @trufnetwork/sdk-js ethers
+# ethers is already installed by the setup.
+cd ~/tn-js && npm ls ethers
 ```
 
 ```bash Python
-# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
-pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
-pip install web3
+cd ~/tn-py && .venv/bin/pip install web3
 ```
 
 ```bash Go
-# Needs Go 1.25 or later.
-go get github.com/trufnetwork/sdk-go@v0.7.10
-go get github.com/ethereum/go-ethereum@v1.16.9
+. ~/tn-env.sh && cd ~/tn-go && go get github.com/ethereum/go-ethereum@v1.16.9
 ```
 
 </CodeGroup>
 
-On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
+To deposit you also need Hoodi ETH for gas and TT, and TT2 if you want to trade. [Get free test tokens](/quickstart#2-get-free-test-tokens) has every step, including how to mint them.
 
-The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
-
-```bash
-export TN_NODE_URL=http://localhost:8484
-```
-
-If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
-
-### About the signer
-
-A write is a transaction, so your key signs it and your wallet on the network pays the fee. The examples read the key from the `TN_PRIVATE_KEY` environment variable: 64 hex characters, no `0x`. Never put a key in your code. [Set up the SDK](/sdk/setup) shows how to make a key and fund it.
-
-```bash
-export TN_PRIVATE_KEY=<your key>
-```
+## Check balances
 
 The program prints your balance on each bridge, your recent bridge history, and any withdrawals that are ready to claim.
 
@@ -148,19 +129,6 @@ func main() {
 		fmt.Println(bridge, wei, "wei")
 	}
 
-	// Past deposits and withdrawals on one bridge
-	limit, offset := 5, 0
-	history, err := client.GetHistory(ctx, types.GetHistoryInput{
-		BridgeIdentifier: "hoodi_tt",
-		Wallet:           address,
-		Limit:            &limit,
-		Offset:           &offset,
-	})
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Println("history entries:", len(history))
-
 	// Withdrawals that are ready to claim on Ethereum
 	proofs, err := client.GetWithdrawalProof(ctx, types.GetWithdrawalProofInput{
 		BridgeIdentifier: "hoodi_tt",
@@ -175,36 +143,53 @@ func main() {
 
 </CodeGroup>
 
-### What you get back
-
-This is a real testnet run with a new wallet:
+Save the program as `~/tn-js/bridge-balance.js`, `~/tn-py/bridge-balance.py` or `~/tn-go/bridge-balance.go`, then run it:
 
 <CodeGroup>
 
-```text JavaScript
-hoodi_tt 0.0
-hoodi_tt2 0.0
-history entries: 0
-claimable withdrawals: 0
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node bridge-balance.js
 ```
 
-```text Python
-hoodi_tt 0.0
-hoodi_tt2 0.0
-history entries: 0
-claimable withdrawals: 0
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python bridge-balance.py
 ```
 
-```text Go
-hoodi_tt 0 wei
-hoodi_tt2 0 wei
-history entries: 0
-claimable withdrawals: 0
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run bridge-balance.go
 ```
 
 </CodeGroup>
 
-Balances are in wei: divide by 10 to the power 18 for whole tokens. Go prints the raw wei. `history` lists deposits and withdrawals with their status. A withdrawal moves from pending to completed, then to claimed.
+### What you get back
+
+This is a real testnet run with a funded wallet. Your numbers will differ:
+
+<CodeGroup>
+
+```text JavaScript
+hoodi_tt 1359.0
+hoodi_tt2 5874.0
+history entries: 5
+claimable withdrawals: 1
+```
+
+```text Python
+hoodi_tt 1359.0
+hoodi_tt2 5874.0
+history entries: 5
+claimable withdrawals: 1
+```
+
+```text Go
+hoodi_tt 1359000000000000000000 wei
+hoodi_tt2 5874000000000000000000 wei
+claimable withdrawals: 1
+```
+
+</CodeGroup>
+
+Balances are in wei: divide by 10 to the power 18 for whole tokens. Go prints the raw wei. The Go program leaves out the history read, because `GetHistory` in sdk-go v0.7.10 fails against the testnet node with `failed to scan row into struct BridgeHistory: unexpected scan type: *uint64`. `history` lists deposits and withdrawals with their status. A withdrawal moves from pending to completed, then to claimed.
 
 | Read | JavaScript | Python | Go |
 | --- | --- | --- | --- |
@@ -217,11 +202,7 @@ Balances are in wei: divide by 10 to the power 18 for whole tokens. Go prints th
 
 A deposit is a transaction on Ethereum, not on TRUF.NETWORK. The wallet needs gas on that chain and the token to deposit. It has two steps. You approve the bridge contract to take your tokens, and you call its `deposit` function with the amount and the address that receives the tokens on the network. The balance appears on the network a short time after the Ethereum transaction confirms.
 
-To get Hoodi gas and the test tokens, follow the [testnet funding guide](https://github.com/trufnetwork/node/blob/main/docs/testnet-wallet-funding.md). The test tokens TT and TT2 have an open `mint(uint256)`, so anyone can mint them. The Ethereum RPC address is a setting, read from `ETH_RPC_URL`, with a public Hoodi endpoint as the default.
-
-```bash
-export ETH_RPC_URL=https://rpc.hoodi.ethpandaops.io
-```
+The test tokens TT and TT2 have an open `mint(uint256)`, so anyone can mint them. The wallet needs Hoodi ETH and TT before the program runs. [Get free test tokens](/quickstart#2-get-free-test-tokens) shows how to get both, and shows the same deposit with `cast`. The Ethereum RPC address is a setting, read from `ETH_RPC_URL`. The setup script sets it to a public Hoodi endpoint.
 
 <CodeGroup>
 
@@ -387,6 +368,46 @@ func main() {
 
 </CodeGroup>
 
+Save the program as `~/tn-js/bridge-deposit.js`, `~/tn-py/bridge-deposit.py` or `~/tn-go/bridge-deposit.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node bridge-deposit.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python bridge-deposit.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run bridge-deposit.go
+```
+
+</CodeGroup>
+
+### What you get back
+
+The program prints the hash of the deposit transaction on Hoodi. This is the real output. You can look the hash up on [Hoodi Etherscan](https://hoodi.etherscan.io). Python prints the hash without the `0x`.
+
+<CodeGroup>
+
+```text JavaScript
+deposited in Ethereum transaction 0x5c46c1f053562fe0ab7e3fa57e887ac5ecaf0dd91147228710be8ccbcf79dd11
+```
+
+```text Python
+deposited in Ethereum transaction 4cdc35190cb2cbd58b98e3aebd084d681c9aeb56aba072c8485c8c84cd7f9cf3
+```
+
+```text Go
+deposited in Ethereum transaction 0x53cbfb4f330ae2edb337e58d2244d399a6c85c217b564ca0b5b530fe062ca31c
+```
+
+</CodeGroup>
+
+The tokens show up on TRUF.NETWORK after the bridge sees the deposit, which took about three minutes in testing. Run the balance program to see them.
+
 ## Withdraw to Ethereum
 
 A withdrawal has three parts. You start it on the network, which burns the tokens there. The network then finalizes a batch of withdrawals, which takes a few minutes. You then claim the tokens on Ethereum with the proof the network provides, which a contract checks against the validators' signatures. The program does all three, and it polls for the proof every 30 seconds.
@@ -411,7 +432,9 @@ const client = new NodeTNClient({
 
 const BRIDGE_ID = "hoodi_tt";
 const BRIDGE = "0x878d6aaeb6e746033f50b8dc268d54b4631554e7"; // the contract on Ethereum
-const amount = parseEther("1");
+// 1 token plus a few wei that change each run, so step 2 finds this withdrawal's
+// proof and not the proof of an earlier one.
+const amount = parseEther("1") + BigInt(Date.now() % 1_000_000);
 
 // 1. Burn the tokens on TRUF.NETWORK. They go to your address on Ethereum.
 const burnTx = await client.withdraw(BRIDGE_ID, amount.toString(), wallet.address);
@@ -467,7 +490,9 @@ account = w3.eth.account.from_key(key)
 
 BRIDGE_ID = "hoodi_tt"
 BRIDGE = Web3.to_checksum_address("0x878d6aaeb6e746033f50b8dc268d54b4631554e7")  # the contract on Ethereum
-amount = 1 * 10**18
+# 1 token plus a few wei that change each run, so step 2 finds this withdrawal's
+# proof and not the proof of an earlier one.
+amount = 10**18 + int(time.time()) % 1_000_000
 
 # 1. Burn the tokens on TRUF.NETWORK. They go to your address on Ethereum.
 burn_tx = client.withdraw(BRIDGE_ID, str(amount), account.address)
@@ -574,7 +599,9 @@ func main() {
 	}
 	self := client.Address()
 	address := self.Address()
-	amount := new(big.Int).Mul(big.NewInt(1), big.NewInt(1e18))
+	// 1 token plus a few wei that change each run, so step 2 finds this
+	// withdrawal's proof and not the proof of an earlier one.
+	amount := new(big.Int).Add(big.NewInt(1e18), big.NewInt(time.Now().Unix()%1_000_000))
 
 	// 1. Burn the tokens on TRUF.NETWORK. They go to your address on Ethereum.
 	burnTx, err := client.Withdraw(ctx, bridgeID, amount.String(), address)
@@ -652,6 +679,24 @@ func main() {
 
 </CodeGroup>
 
+Save the program as `~/tn-js/bridge-withdraw.js`, `~/tn-py/bridge-withdraw.py` or `~/tn-go/bridge-withdraw.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node bridge-withdraw.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python bridge-withdraw.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run bridge-withdraw.go
+```
+
+</CodeGroup>
+
 ### Parameters
 
 | Input | JavaScript | Python | Go | Meaning |
@@ -666,7 +711,26 @@ Notes:
 - A proof carries the Kwil block hash, a Merkle root and the signatures, as base64 in JavaScript and Python, and as bytes in Go. The contract call takes them as `bytes32` and `(v, r, s)` tuples, which the examples build.
 - A claim is paid in gas on Ethereum, from the wallet that sends it. It does not need to be the recipient.
 
-These examples were checked to compile and to send their first call, but not run end to end: a run needs Hoodi ETH from a faucet, which the machine that produced these docs could not obtain. Treat the deposit and withdraw examples as untested against a live bridge, and try them with a small amount first.
+On testnet the burn, the wait for the proof and the claim took about ten minutes in testing. The programs print one line when the withdrawal starts and one when the claim is mined. This is the real output:
+
+<CodeGroup>
+
+```text JavaScript
+withdrawal started: 2b57110cb76fc5c2e555f63a97760f42224933994629d032505fecc70c7f535d
+claimed in Ethereum transaction 0x9eabb38855f35276a58bc536c8be90283d9ffaa6fb3ba99a6baa5498c001bda1
+```
+
+```text Python
+withdrawal started: e84f326a888c8cfcc5e2fa6b2f61651d849f32eb8c2cd004895a39b34f89a8c7
+claimed in Ethereum transaction 2f12b0e200d959511540ae97bd17635e050e05a20c7a5f6466e4bcbee2e00627
+```
+
+```text Go
+withdrawal started: 243fe49d53d1d9354af15e39249b76f9b3dbeed224be5d3f79398d968a734c26
+claimed in Ethereum transaction 0x26f40df4402f679679766b1e23fae35185997a9f8abf55eecfd312f59473da47
+```
+
+</CodeGroup>
 
 ## Common errors
 
@@ -674,6 +738,7 @@ These examples were checked to compile and to send their first call, but not run
 | --- | --- | --- |
 | `Insufficient balance` on withdraw | The wallet has less than the amount on that bridge. | Check the balance first. |
 | An empty proof list | The withdrawal has not finalized, or it was already claimed. | Wait and ask again, or check `history`. |
+| `429 Too Many Requests` or `rate-limit exceeded` from the Ethereum RPC | The public Hoodi RPC limits how often you may call it. | Run `export ETH_RPC_URL=https://ethereum-hoodi-rpc.publicnode.com` and run the program again. |
 | `insufficient funds for gas` on Ethereum | The wallet has no ETH on that chain. | Get gas on Hoodi from a faucet. |
 | A deposit that does not show up | The Ethereum transaction has not confirmed yet, or went to a different address. | Wait for it, then check the balance. |
 | A wrong bridge name | You used a network name, not a bridge name. | Use the bridge names above. |

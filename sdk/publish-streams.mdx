@@ -7,47 +7,11 @@ Use the SDKs to publish your own data. You create a stream, which is a named ser
 
 ## Before you start
 
-Install the SDK for your language.
-
-<CodeGroup>
-
-```bash JavaScript
-npm install @trufnetwork/sdk-js ethers
-```
-
-```bash Python
-# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
-pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
-```
-
-```bash Go
-# Needs Go 1.25 or later.
-go get github.com/trufnetwork/sdk-go@v0.7.10
-```
-
-</CodeGroup>
-
-On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
-
-The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
-
-```bash
-export TN_NODE_URL=http://localhost:8484
-```
-
-If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
-
-### About the signer
-
-A write is a transaction, so your key signs it and your wallet on the network pays the fee. The examples read the key from the `TN_PRIVATE_KEY` environment variable: 64 hex characters, no `0x`. Never put a key in your code. [Set up the SDK](/sdk/setup) shows how to make a key and fund it.
-
-```bash
-export TN_PRIVATE_KEY=<your key>
-```
+Finish [set up the SDK](/sdk/setup) for your language, then [get free test tokens](/quickstart#2-get-free-test-tokens). A write needs tokens in your wallet on the network.
 
 ### What it costs
 
-Writes cost tokens in your wallet on the network. The node charges the fee in \$TRUF (`hoodi_tt` on testnet) and pays it to the block leader. Creating a stream and inserting records are each charged per transaction. The amounts are set in the node's actions: [create_streams](https://github.com/trufnetwork/node/blob/main/internal/migrations/001-common-actions.prod.sql) and [insert_records](https://github.com/trufnetwork/node/blob/main/internal/migrations/003-primitive-insertion.prod.sql). No role is needed.
+Writes cost tokens in your wallet on the network. The node charges the fee in \$TRUF (`hoodi_tt` on testnet) and pays it to the block leader. Creating a stream and inserting records are each charged per transaction. The amounts are in the [network fees table](/reference/fact-sheet#network-fees). No role is needed.
 
 ## Publish a stream
 
@@ -242,6 +206,24 @@ func main() {
 
 </CodeGroup>
 
+Save the program as `~/tn-js/publish.js`, `~/tn-py/publish.py` or `~/tn-go/publish.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node publish.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python publish.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run publish.go
+```
+
+</CodeGroup>
+
 ## Parameters
 
 | Input | JavaScript | Python | Go | Meaning |
@@ -261,7 +243,35 @@ Notes:
 
 ## What you get back
 
-A successful run prints the stream id, then the records. On testnet with a wallet that has no funds, the first write is refused. This is the real output of the programs above with an empty wallet:
+A run prints the new stream id, then your two records as event time and value pairs, then `stream deleted`. This is the real output on testnet. The stream id is the same every run, because it comes from the name. The event times are the time you ran it.
+
+<CodeGroup>
+
+```text JavaScript
+stream created: stce60924ff5814c0bea62a584de4a7b
+[
+  { eventTime: '1797489389', value: '100.500000000000000000' },
+  { eventTime: '1797489449', value: '101.250000000000000000' }
+]
+stream deleted
+```
+
+```text Python
+stream created: stce60924ff5814c0bea62a584de4a7b
+[StreamRecord(EventTime='1797489408', Value=100.5), StreamRecord(EventTime='1797489468', Value=101.25)]
+stream deleted
+```
+
+```text Go
+stream created: stce60924ff5814c0bea62a584de4a7b
+1797489413 100.500000000000000000
+1797489473 101.250000000000000000
+stream deleted
+```
+
+</CodeGroup>
+
+With a wallet that has no tokens, the first write is refused:
 
 <CodeGroup>
 
@@ -278,8 +288,6 @@ transaction failed: ERROR: Insufficient balance for stream creation. Required: 1
 ```
 
 </CodeGroup>
-
-With a funded wallet, the program prints the new stream id, then your two records as event time and value pairs, then `stream deleted`. These docs were produced on a box with no testnet tokens, so only the refusal above was run for real. The reads and the transaction signing were exercised in all three languages, up to the node's balance check.
 
 ## Common errors
 

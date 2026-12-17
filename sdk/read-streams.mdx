@@ -7,43 +7,15 @@ Use the SDKs to read the values a stream has published. You can read the raw rec
 
 ## Before you start
 
-Install the SDK for your language.
-
-<CodeGroup>
-
-```bash JavaScript
-npm install @trufnetwork/sdk-js ethers
-```
-
-```bash Python
-# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
-pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
-```
-
-```bash Go
-# Needs Go 1.25 or later.
-go get github.com/trufnetwork/sdk-go@v0.7.10
-```
-
-</CodeGroup>
-
-On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
-
-The SDKs talk to a TRUF.NETWORK node. Run your own node (see the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
-
-```bash
-export TN_NODE_URL=http://localhost:8484
-```
-
-If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
-
-### About the signer
-
-The SDK clients require a signing key when you create them, even for reads. A read is not a transaction, so the key never needs funds and nothing is charged. The examples create a throwaway key each run and never save it. If you want a stable identity, read your key from an environment variable. Never put a key in your code.
+Finish [set up the SDK](/sdk/setup) for your language. Reads need no funds.
 
 ## Read a stream
 
 Each program below reads the last 24 hours of a mainnet Bitcoin price stream, then the same window as an index, then the first record the stream ever had.
+
+<Note>
+The Bitcoin stream is on mainnet, so `TN_NODE_URL` must point at a node that follows mainnet when you run these programs. A testnet node does not have it and answers `Stream not found`. To read a stream on testnet, use the one in the [quickstart](/quickstart#3-read-write-and-trade).
+</Note>
 
 A stream is identified by two values: the data provider (the wallet address that owns the stream) and the stream id.
 
@@ -217,6 +189,24 @@ func main() {
 		fmt.Printf("first record: %d %s\n", first.Results[0].EventTime, first.Results[0].Value.String())
 	}
 }
+```
+
+</CodeGroup>
+
+Save the program as `~/tn-js/read.js`, `~/tn-py/read.py` or `~/tn-go/read.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node read.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python read.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run read.go
 ```
 
 </CodeGroup>

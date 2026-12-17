@@ -7,39 +7,7 @@ A market is a yes or no question about a data stream, with a settle time. Trader
 
 ## Before you start
 
-Install the SDK for your language.
-
-<CodeGroup>
-
-```bash JavaScript
-npm install @trufnetwork/sdk-js ethers
-```
-
-```bash Python
-# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
-pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
-```
-
-```bash Go
-# Needs Go 1.25 or later.
-go get github.com/trufnetwork/sdk-go@v0.7.10
-```
-
-</CodeGroup>
-
-On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
-
-The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
-
-```bash
-export TN_NODE_URL=http://localhost:8484
-```
-
-If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
-
-### About the signer
-
-The SDK clients require a signing key when you create them, even for reads. A read is not a transaction, so the key never needs funds and nothing is charged. The examples create a throwaway key each run and never save it. Never put a key in your code.
+Finish [set up the SDK](/sdk/setup) for your language. Reads need no funds.
 
 ## Find markets
 
@@ -165,6 +133,24 @@ func main() {
 
 </CodeGroup>
 
+Save the program as `~/tn-js/markets-find.js`, `~/tn-py/markets-find.py` or `~/tn-go/markets-find.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node markets-find.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python markets-find.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run markets-find.go
+```
+
+</CodeGroup>
+
 ### What you get back
 
 This is a real testnet run:
@@ -173,29 +159,29 @@ This is a real testnet run:
 
 ```text JavaScript
 open markets: 3
-108596 settles at 1797714900
-108595 settles at 1797714900
-108594 settles at 1797714900
+108599 settles at 1797576514
+108598 settles at 1797576511
+108597 settles at 1797576495
 bridge: hoodi_tt2
-question: value_in_range_v2 st79443fb3876b1ac1e19cd1f8adcff0 [ '0.026300000000000000', '' ] 1797714900
+question: price_above_threshold_v2 st79443fb3876b1ac1e19cd1f8adcff0 [ '0.030000000000000000' ] 1797572914
 ```
 
 ```text Python
 open markets: 3
-108596 settles at 1797714900
-108595 settles at 1797714900
-108594 settles at 1797714900
+108599 settles at 1797576514
+108598 settles at 1797576511
+108597 settles at 1797576495
 bridge: hoodi_tt2
-question: value_in_range_v2 st79443fb3876b1ac1e19cd1f8adcff0 ['0.026300000000000000', ''] 1797714900
+question: price_above_threshold_v2 st79443fb3876b1ac1e19cd1f8adcff0 ['0.030000000000000000'] 1797572914
 ```
 
 ```text Go
 open markets: 3
-108596 settles at 1797714900
-108595 settles at 1797714900
-108594 settles at 1797714900
+108599 settles at 1797576514
+108598 settles at 1797576511
+108597 settles at 1797576495
 bridge: hoodi_tt2
-question: value_in_range_v2 st79443fb3876b1ac1e19cd1f8adcff0 [0.026300000000000000 ] 1797714900
+question: price_above_threshold_v2 st79443fb3876b1ac1e19cd1f8adcff0 [0.030000000000000000] 1797572914
 ```
 
 </CodeGroup>
@@ -215,9 +201,11 @@ Python's own docs say `settled_filter=True` returns unsettled markets. It does n
 
 ## Create a market
 
-Creating a market costs a fee paid in \$TRUF to the block leader. The amount is in the [fact sheet](/reference/fact-sheet#markets). Collateral is set when you create the market.
+Creating a market costs a fee paid in \$TRUF to the block leader. The amount is in the [network fees table](/reference/fact-sheet#network-fees). Collateral is set when you create the market.
 
 The program creates a market that asks: will this stream read above 0.03 at a time one day from now? It uses the testnet and the `hoodi_tt2` collateral. On mainnet, use a mainnet stream and `eth_usdc` or `eth_truf`.
+
+This one is a write, so the wallet needs test tokens. [Get free test tokens](/quickstart#2-get-free-test-tokens) first.
 
 <CodeGroup>
 
@@ -349,6 +337,24 @@ func main() {
 
 </CodeGroup>
 
+Save the program as `~/tn-js/market-create.js`, `~/tn-py/market-create.py` or `~/tn-go/market-create.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node market-create.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python market-create.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run market-create.go
+```
+
+</CodeGroup>
+
 ### Parameters
 
 | Input | Meaning |
@@ -374,20 +380,20 @@ The same call exists for other questions: below a threshold (`createPriceBelowTh
 | `Market already exists` | The same question was created before. | Find it with the list call. |
 | A settle time error | The settle time is not in the future. | Pick a later time. |
 
-On testnet with an empty wallet, the programs are refused at the fee check. This is the real output:
+The program prints the transaction that created the market. This is the real output on testnet. Your transaction ids will differ. The market has a new id, which the [find program](#find-markets) lists.
 
 <CodeGroup>
 
 ```text JavaScript
-Error: Transaction failed: status 200 : log message ERROR: Insufficient TRUF balance for market creation fee. Required: 2 TRUF (hoodi_tt balance)
+market created in transaction 7b642b1ea0e0f8bbf9184f68f2743e664b4626a437b0e0de8c9820e42ca733d8
 ```
 
 ```text Python
-RuntimeError: transaction failed: ERROR: Insufficient TRUF balance for market creation fee. Required: 2 TRUF (hoodi_tt balance)
+market created in transaction 5a6e22504194df40da8ed12610e6a53ed2827de362e3b0addcd9d12060df668f
 ```
 
 ```text Go
-transaction failed: ERROR: Insufficient TRUF balance for market creation fee. Required: 2 TRUF (hoodi_tt balance)
+market created in transaction 63b1eba7e086c24ba911f0fb7b762e350f9002f9531a92a8fc8fefe5d5d1d4a3
 ```
 
 </CodeGroup>

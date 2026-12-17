@@ -7,47 +7,11 @@ A composed stream is a stream whose values are calculated from other streams. Yo
 
 ## Before you start
 
-Install the SDK for your language.
-
-<CodeGroup>
-
-```bash JavaScript
-npm install @trufnetwork/sdk-js ethers
-```
-
-```bash Python
-# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
-pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
-```
-
-```bash Go
-# Needs Go 1.25 or later.
-go get github.com/trufnetwork/sdk-go@v0.7.10
-```
-
-</CodeGroup>
-
-On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
-
-The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
-
-```bash
-export TN_NODE_URL=http://localhost:8484
-```
-
-If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
-
-### About the signer
-
-A write is a transaction, so your key signs it and your wallet on the network pays the fee. The examples read the key from the `TN_PRIVATE_KEY` environment variable: 64 hex characters, no `0x`. Never put a key in your code. [Set up the SDK](/sdk/setup) shows how to make a key and fund it.
-
-```bash
-export TN_PRIVATE_KEY=<your key>
-```
+Finish [set up the SDK](/sdk/setup) for your language, then [get free test tokens](/quickstart#2-get-free-test-tokens). A write needs tokens in your wallet on the network.
 
 ### What it costs
 
-Creating each stream and setting its taxonomy are charged in \$TRUF (`hoodi_tt` on testnet), paid to the block leader. The taxonomy fee is per child stream. See [set_taxonomy](https://github.com/trufnetwork/node/blob/main/internal/migrations/004-composed-taxonomy.prod.sql) for the amount.
+Creating each stream and setting its taxonomy are charged in \$TRUF (`hoodi_tt` on testnet), paid to the block leader. The taxonomy fee is per child stream. See the [network fees table](/reference/fact-sheet#network-fees) for the amount.
 
 ## Build a composed stream
 
@@ -79,8 +43,8 @@ async function deploy(name, type) {
 }
 
 // 1. Two primitive streams hold the raw data.
-const stocks = await deploy("docs_example_stocks", StreamType.Primitive);
-const bonds = await deploy("docs_example_bonds", StreamType.Primitive);
+const stocks = await deploy(`docs_stocks_${now}`, StreamType.Primitive);
+const bonds = await deploy(`docs_bonds_${now}`, StreamType.Primitive);
 
 const primitive = client.loadPrimitiveAction();
 const inserted = await primitive.insertRecords([
@@ -90,7 +54,7 @@ const inserted = await primitive.insertRecords([
 await client.waitForTx(inserted.data.tx_hash);
 
 // 2. A composed stream combines them by weight.
-const blend = await deploy("docs_example_blend", StreamType.Composed);
+const blend = await deploy(`docs_blend_${now}`, StreamType.Composed);
 const taxonomy = await client.loadComposedAction().setTaxonomy({
   stream: blend,
   taxonomyItems: [
@@ -116,6 +80,7 @@ import time
 from trufnetwork_sdk_py.client import (
     STREAM_TYPE_COMPOSED,
     STREAM_TYPE_PRIMITIVE,
+    TaxonomyDefinition,
     TNClient,
 )
 from trufnetwork_sdk_py.utils import generate_stream_id
@@ -124,9 +89,9 @@ endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
 client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
 
 now = int(time.time())
-stocks = generate_stream_id("docs_example_stocks")
-bonds = generate_stream_id("docs_example_bonds")
-blend = generate_stream_id("docs_example_blend")
+stocks = generate_stream_id(f"docs_stocks_{now}")
+bonds = generate_stream_id(f"docs_bonds_{now}")
+blend = generate_stream_id(f"docs_blend_{now}")
 
 # 1. Two primitive streams hold the raw data. deploy_stream waits for the node.
 client.deploy_stream(stocks, STREAM_TYPE_PRIMITIVE)
@@ -136,9 +101,13 @@ client.insert_record(bonds, {"date": now, "value": 100})
 
 # 2. A composed stream combines them by weight.
 client.deploy_stream(blend, STREAM_TYPE_COMPOSED)
+owner = client.get_current_account()
 client.set_taxonomy(
     blend,
-    {stocks: 0.6, bonds: 0.4},
+    [
+        TaxonomyDefinition(stream={"stream_id": stocks, "data_provider": owner}, weight=0.6),
+        TaxonomyDefinition(stream={"stream_id": bonds, "data_provider": owner}, weight=0.4),
+    ],
     start_date=now - 3600,  # the weights apply from this time
 )
 
@@ -212,8 +181,8 @@ func main() {
 	}
 
 	// 1. Two primitive streams hold the raw data.
-	stocks := deploy("docs_example_stocks", types.StreamTypePrimitive)
-	bonds := deploy("docs_example_bonds", types.StreamTypePrimitive)
+	stocks := deploy(fmt.Sprintf("docs_stocks_%d", now), types.StreamTypePrimitive)
+	bonds := deploy(fmt.Sprintf("docs_bonds_%d", now), types.StreamTypePrimitive)
 
 	primitive, err := client.LoadPrimitiveActions()
 	if err != nil {
@@ -229,7 +198,7 @@ func main() {
 	waitOK(ctx, client, tx)
 
 	// 2. A composed stream combines them by weight.
-	blend := deploy("docs_example_blend", types.StreamTypeComposed)
+	blend := deploy(fmt.Sprintf("docs_blend_%d", now), types.StreamTypeComposed)
 	composed, err := client.LoadComposedActions()
 	if err != nil {
 		log.Fatal(err)
@@ -267,6 +236,24 @@ func main() {
 
 </CodeGroup>
 
+Save the program as `~/tn-js/composed.js`, `~/tn-py/composed.py` or `~/tn-go/composed.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node composed.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python composed.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run composed.go
+```
+
+</CodeGroup>
+
 ## Parameters
 
 | Input | JavaScript | Python | Go | Meaning |
@@ -288,23 +275,25 @@ Notes:
 
 Reading the composed stream returns the same record shape as any other stream. With the weights above, 0.6 times 200 plus 0.4 times 100 is 160, so the program prints one record with value 160.
 
-These docs were produced on a box with no testnet tokens. On testnet, with an empty wallet, all three programs stop at the first stream creation:
+This is the real output on testnet. The event time is the time you ran it. Python prints the value as a float.
 
 <CodeGroup>
 
 ```text JavaScript
-Error: Transaction failed: status 200 : log message ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+[ { eventTime: '1797489489', value: '160.000000000000000000' } ]
 ```
 
 ```text Python
-RuntimeError: transaction failed: ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+[StreamRecord(EventTime='1797489514', Value=160.0)]
 ```
 
 ```text Go
-transaction failed: ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+1797489526 160.000000000000000000
 ```
 
 </CodeGroup>
+
+The program creates three streams, so it costs three stream fees and the taxonomy fee.
 
 ## Common errors
 
