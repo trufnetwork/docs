@@ -74,12 +74,44 @@
 
     document.body.appendChild(button);
     document.body.appendChild(overlay);
+    place();
 
     button.addEventListener('click', open);
     closeBtn.addEventListener('click', close);
     copyBtn.addEventListener('click', copy);
     overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) close(); });
     overlay.addEventListener('keydown', onKey);
+  }
+
+  // Show the button next to the page's "Copy page" menu. Pages without that menu,
+  // and the moment before it renders, keep the floating button.
+  function findCopyGroup() {
+    var btns = document.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i] !== button && btns[i].textContent.trim() === 'Copy page') return btns[i].parentElement;
+    }
+    return null;
+  }
+
+  function place() {
+    if (!button) return;
+    var group = findCopyGroup();
+    if (group && group.parentElement) {
+      if (button.nextSibling !== group) group.parentElement.insertBefore(button, group);
+      button.classList.add('truf-ai-inline');
+    } else if (!button.isConnected || (button.classList.contains('truf-ai-inline') && !group)) {
+      button.classList.remove('truf-ai-inline');
+      document.body.appendChild(button);
+    }
+  }
+
+  function watch() {
+    var pending = false;
+    new MutationObserver(function () {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(function () { pending = false; place(); });
+    }).observe(document.body, { childList: true, subtree: true });
   }
 
   function isOpen() { return overlay && !overlay.hidden; }
@@ -143,14 +175,15 @@
     }
   }
 
-  function init() { if (document.body) create(); }
+  function init() { if (document.body) { create(); watch(); } }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  // The page may re-render the body on navigation; recreate the button if it vanished.
+  // Navigation re-renders the page header; put the button back next to the menu.
   window.addEventListener('mintlify:navigate', function () {
-    if (!document.getElementById('truf-ai-btn')) { button = overlay = null; init(); }
-    else if (isOpen()) close();
+    if (isOpen()) close();
+    if (overlay && !overlay.isConnected) document.body.appendChild(overlay);
+    place();
   });
 })();
