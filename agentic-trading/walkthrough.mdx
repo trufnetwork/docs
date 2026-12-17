@@ -406,11 +406,240 @@ Stopping your coding agent does not close its orders. Resting orders stay on the
 
 ## When something does not work
 
-The repository's field manual is indexed by symptom. Look up what you see, not what you think the cause is.
+Look up what you see, not what you think the cause is. The errors name the stage that failed, which is often not the cause. Run the check in the matching entry before you change anything. The commands assume you are in `$TN_HOME` with the variables from the steps above, and they work on Ubuntu and macOS.
 
-- [FIELD-MANUAL.md](https://github.com/trufnetwork/trading-agent/blob/main/FIELD-MANUAL.md) covers sync that never starts, a stalled download, a node that stopped following the chain, and a query that returns a plausible but wrong number.
-- [skills/truf-agent-wallet](https://github.com/trufnetwork/trading-agent/blob/main/skills/truf-agent-wallet/SKILL.md) covers the wallet and funding steps in more depth.
-- The [troubleshooting channels](/troubleshooting-channels) list where to get help.
+<AccordionGroup>
+  <Accordion title="The node exits with `snapshot file not provided`">
+    **What you see.** The log shows `snapshots_discovered=0`, then `Statesync exhausted its retries`, then the node exits.
+
+    **What it usually means.** No peer ever connected. The snapshot errors describe the stage that failed, not the cause. Testing the port with a raw TCP connection proves nothing, because a bootnode can accept the socket and still never finish the handshake.
+
+    **Confirm it.**
+
+    ```bash
+    grep -c 'Connected to peer' "$TN_HOME/kwild-run.log"
+    grep -c 'failed to connect to' "$TN_HOME/kwild-run.log"
+    ```
+
+    Zero successes means no peer connected. `scripts/status.sh` also reports whether peers are connected.
+
+    **Fix.** Start the node again with the command from the sync step, and keep doing that until it connects. The fault is on the remote side and clears by itself. Wait a minute or two between attempts, because each failed attempt already spends that long in dial timeouts. In two observed cases, five attempts in a row failed with zero peers and the next one connected and pulled the snapshot. Nothing here needs a decision from you.
+  </Accordion>
+
+  <Accordion title="The download stops partway">
+    **What you see.** The download percentage stops moving, and the log fills with `stream reset` and `Retryable error encountered, will retry`. Sometimes the node then exits with `Statesync exhausted its retries`.
+
+    **What it means.** The machine serving the snapshot dropped the connection. It is not your disk or your network. With one trusted provider there is nobody else to fetch from until it comes back.
+
+    **Confirm which case you are in.**
+
+    ```bash
+    pgrep -f "kwild[^[:space:]]* start --root $TN_HOME/tn-node" && echo running
+    grep -E 'Attempting to resume|exhausted its retries|node stopped' "$TN_HOME/kwild-run.log" | tail -5
+    ```
+
+    **Fix.**
+
+    - If it prints `running`, do nothing. A running node reconnects and resumes each piece from the byte it reached. Do not restart it to hurry it, because a restart throws away everything downloaded so far.
+    - If the node has exited, start it again with the same command and keep doing so until the provider stays up. The download then begins from zero. The log says `Starting new snapshot download, cleaning up temp files from previous attempts`, so a percentage that starts over is expected.
+    - Check the retry limit with `grep max_retries tn-node/config.toml`. It must read `max_retries = 500`. At the default of 3 the node gives up after about 90 seconds. Set it before the next start.
+  </Accordion>
+
+  <Accordion title="The RPC stops answering during catch-up">
+    **What you see.** `scripts/status.sh` or a height query gets no answer for long stretches while the node replays blocks.
+
+    **What it means.** Nothing is wrong. The RPC goes unresponsive while the node replays hard.
+
+    **Confirm it.** The log still records every commit.
+
+    ```bash
+    grep -c 'Committed Block' "$TN_HOME/kwild-run.log"
+    ```
+
+    Run it twice a minute apart. A number that climbs means the node is working.
+
+    **Fix.** Nothing. `scripts/status.sh` falls back to counting commits in the log. Do not restart the node for this.
+  </Accordion>
+
+  <Accordion title="Sync is far slower than estimated, or the estimate keeps changing">
+    **What you see.** The time remaining swings between a few hours and several days.
+
+    **What it means.** Replay speed varies by more than twenty times with block content. Ordinary blocks replay at about 2.6 per second. Blocks that carry digest work drop to about 0.1 per second while Postgres is bound by disk. A rate taken from two samples predicts almost anything.
+
+    **Fix.** Judge it over the whole catch-up. On the repository's test machine the full sync took about five hours: 18 minutes to download, 39 minutes to load and about 3.5 hours to catch up. Leave the node running.
+  </Accordion>
+
+  <Accordion title="Status says the node is not running, but it is">
+    **What you see.** The node is running and synced, but `scripts/status.sh` reports an early phase and tells you to start it.
+
+    **What it usually means.** The process check stopped matching. A release can install under a versioned name, so a node can appear as `kwild-2.6.0` while the check looks for `kwild`.
+
+    **Confirm it.** Name what is listening on the RPC port from `.tn-env`.
+
+    ```bash
+    RPCPORT=$(grep TN_RPC_PORT .tn-env | cut -d= -f2)
+    lsof -nP -iTCP:"$RPCPORT" -sTCP:LISTEN
+    ```
+
+    The first column names the actual binary. If a node is listening, it is running.
+
+    **Fix.** Do not start a second node. Match the process on its `start` subcommand, as `pgrep -f "start --root $TN_HOME/tn-node"` does, rather than on an exact binary name. If a query errors on a column that used to exist, also run `scripts/check-schema.sh`. It runs one query and names anything missing. A database migration can change a table without any change to the node binary.
+  </Accordion>
+
+  <Accordion title="Progress went backwards, or a finished stage came back">
+    **What you see.** A stage you already finished shows up again, for example a database load at 99% with an elapsed time longer than its own estimate.
+
+    **What it usually means.** One failed read of the RPC fell through to an earlier branch of the stage detector. An elapsed time larger than the estimate it is measured against cannot belong to a stage that really finished.
+
+    **Fix.** Run `scripts/status.sh` again. Progress only moves forward, so a regression is a reading problem, not a node problem. Check the commit count in the log, as in the RPC entry above, before you conclude anything about the node.
+  </Accordion>
+
+  <Accordion title="The node or the progress watcher vanished">
+    **What you see.** A long-running process started from your coding agent's tool call is gone later, with no log and no exit status. Or progress updates stop arriving with no error.
+
+    **What it usually means.** A plain `nohup ... &` inside an agent tool call does not reliably outlive the call. A monitoring tool in your coding agent can also expire while the node is fine. Claude Code's monitor, for example, stops after 30 minutes, and a multi-hour catch-up needs it re-armed many times.
+
+    **Confirm it.** Ask the node, not the watcher.
+
+    ```bash
+    scripts/status.sh
+    pgrep -f "start --root $TN_HOME/tn-node" && echo running
+    ```
+
+    If status reports progress, the node is fine.
+
+    **Fix.** Start long jobs with `setsid`, and write their log to a file without a filter:
+
+    ```bash
+    setsid nohup kwild start --root "$TN_HOME/tn-node" \
+      > "$TN_HOME/kwild-run.log" 2>&1 < /dev/null &
+    ```
+
+    Never pipe a long job through `tail` or another filter. It writes nothing until the job exits, hides progress and hides the exit code. Filter when you read the log, for example with `tail -40 "$TN_HOME/kwild-run.log"`.
+  </Accordion>
+
+  <Accordion title="Postgres answers, but the data looks wrong">
+    **What you see.** `psql` connects, the data is plausible, and the conclusions are strange. A market you know exists is missing.
+
+    **What it usually means.** You are reading another node's database. Kwil nodes all default to the same ports, and a second Postgres container can start without publishing its port, so a connection quietly lands elsewhere.
+
+    **Confirm it.**
+
+    ```bash
+    docker port tn-postgres
+    grep TN_PGPORT .tn-env
+    ```
+
+    Empty output from `docker port` means the container's port is not published. The port in `.tn-env` must be the one your `psql` command uses.
+
+    **Fix.** Run `scripts/ports.sh`. It keeps the defaults when they are free and steps to the next free port when they are not. Use `$PGPORT` from `.tn-env` in every `psql` command, and confirm which instance answered before you trust a number.
+  </Accordion>
+
+  <Accordion title="Trading scripts go quiet, or the node's height stops moving">
+    **What you see.** Your scripts stop acting, often without an error. The node's height stops moving while the public network keeps climbing. The log repeats `No connected peers and no known addresses to dial`.
+
+    **What it means.** The process is running but follows nothing. Every order you left resting stays live on chain, at prices you set before the stall.
+
+    **Confirm it.**
+
+    ```bash
+    scripts/node-doctor.sh
+    ```
+
+    It compares your height with an upstream node, checks whether yours is moving, reads the dial errors in the log, and ends on one `VERDICT` line.
+
+    **Fix.** Work in this order.
+
+    1. Contain first. Your node's view of your orders is as stale as the node, so stop your trading scripts and do not place or cancel orders until the node has caught up.
+    2. Fix the node with `scripts/node-doctor.sh --fix`. If you installed the timer in [Keep the node healthy](#keep-the-node-healthy), it may already have done so.
+    3. Wait for `VERDICT OK`. Then run `./agent/agent positions "$TN_MAA"` and check each order against what you meant to quote, including any fills that happened during the stall. Restart your scripts after that.
+
+    | Verdict | Cause | What `--fix` does |
+    |---|---|---|
+    | `PEER_ID_MISMATCH` | The bootnodes rotated their keys. The log says `peer id mismatch: expected X, but remote key matches Y` | Swaps in a host's published entry only when its key derives to the peer ID that host presented, backs up `config.toml`, and restarts `kwild` |
+    | `NO_PEERS` | The remote side never finished the handshake, as in the first entry | Restarts `kwild`, at most once per 10 minutes |
+    | `APPHASH` | Your binary is behind a consensus change, and `kwild` halted with `AppHash mismatch, halting the node` | Nothing. Install the newest [release](https://github.com/trufnetwork/node/releases) by hand and restart `kwild` |
+    | `NOT_RUNNING` | `kwild` exited for another reason | Nothing. Start it with the command from the sync step |
+    | `STUCK` | Anything else | Nothing. Read the end of `kwild-run.log` |
+
+    The doctor reads the log only from the moment the running node started, so an error from an earlier run in the same file does not count. When it restarts `kwild`, it signals the exact process for your `--root`, so another node on the same machine is never touched. Set `TN_NODE_ROOT` if your node's root is not `$TN_HOME/tn-node`.
+
+    <Warning>
+    Never kill `kwild` with a bare `pgrep -f 'kwild start'`. The pattern also matches any shell whose command line contains it, and the signal lands on that shell.
+    </Warning>
+
+    A key rotation strands a node quietly. Old connections keep working after the bootnodes change keys, so nothing looks wrong until the first restart finds no peer it can dial. This was seen after a reboot, two weeks after the new keys were published.
+  </Accordion>
+
+  <Accordion title="The node cannot bind its admin socket">
+    **What you see.** `kwild` fails at startup, or the socket file never appears.
+
+    **What it means.** A Unix socket path is limited to about 107 characters, and a path inside a deep checkout can exceed that. `scripts/ports.sh` writes a short `/tmp` path to `TN_ADMIN_SOCKET` in `.tn-env` when the in-root one would not fit.
+
+    **Confirm it.**
+
+    ```bash
+    grep -A4 '^\[admin\]' tn-node/config.toml | grep listen | awk -F"'" '{print length($2)}'
+    ```
+
+    **Fix.** The number must be well under 107. Set the admin `listen` line in `tn-node/config.toml` to the `TN_ADMIN_SOCKET` value from `.tn-env`, as in the config step.
+  </Accordion>
+
+  <Accordion title="The rule form rejects the Rule ID">
+    **What you see.** **Verify Rule** fails with a message about 32-byte hexadecimal format.
+
+    **What it means.** The ID was pasted without its `0x` prefix. The form rejects it and gives no other hint.
+
+    **Fix.** Copy the whole `RULE ID: 0x...` value from `./agent/agent create-rule`, prefix included. Hand any address to a person to paste in the same way, with its `0x`.
+  </Accordion>
+
+  <Accordion title="The agent wallet address does not match">
+    **What you see.** The address under **Manage Agents** differs from the `EXPECTED AGENT WALLET` line.
+
+    **What to do.** Stop and send nothing. Everything else in this process is routine and can be undone, and this is the step that cannot. Compare the two addresses character by character. Check that you derived from the owner address shown on your account page and that `derive` ran against the same `agent/agent.key` and `agent/rule.id` you used to create the rule. If they still differ, do not fund the wallet. Start again with a new key, as in [Change or replace the rules](#change-or-replace-the-rules).
+  </Accordion>
+
+  <Accordion title="The funds have not arrived">
+    **What you see.** `scripts/status.sh` shows no USDC balance after you added funds.
+
+    **What it usually means.** A bridge transfer has not finished. Allow up to 15 minutes. It is often much quicker, and a five dollar bridge credited in about two and a half minutes on mainnet. A funding transaction made in the wrong asset is the other common cause. The form defaults to \$TRUF, and the markets here settle in USDC.
+
+    **Confirm it.** Read the balance from the node, not from the page.
+
+    ```bash
+    ./agent/agent positions "$TN_MAA"
+    scripts/status.sh
+    ```
+
+    Check that `TN_MAA` in `.tn-env` is the agent wallet address, not your owner address. The **Manage Agents** list on your account shows the balance as well.
+
+    **Fix.** Wait for the bridge. If the transfer went out as \$TRUF, add the funds again with **Asset** set to **USDC**.
+  </Accordion>
+
+  <Accordion title="A cancel fails with `Order not found`">
+    **What you see.** `./agent/agent cancel` returns `Order not found`.
+
+    **What it means.** Usually the order already filled, and a filled order cannot be cancelled. Cancel also needs the exact market, side, kind and the price the order was placed at.
+
+    **Confirm it.**
+
+    ```bash
+    ./agent/agent positions "$TN_MAA"
+    ```
+
+    **Fix.** Check `positions` before you decide a cancel failed. If the order is still listed, repeat the cancel with the values exactly as `positions` shows them.
+  </Accordion>
+
+  <Accordion title="A ladder settled with two winners, or none">
+    **What you see.** A market whose bands partition the number line shows two winning books, or none.
+
+    **What it means.** The settlement scheduler attests one book per block, so a ladder is captured across several blocks. If a print lands inside that window, books on either side can resolve against different values.
+
+    **Fix.** Check the whole ladder, not only your own book. Exactly one book should show `winning_outcome = t`. See [Settlement](/trading/settlement) for what two winners, none, or an INVALID result mean. `scripts/edge.py` reports a stream's past exposure and its realised harm as separate numbers.
+  </Accordion>
+</AccordionGroup>
+
+If none of these match, the [troubleshooting page](/reference/troubleshooting) lists where to get help. The trading-agent repository's `FIELD-MANUAL.md` has the longer notes behind these entries.
 
 <Columns cols={2}>
   <Card title="Liquidity rewards" icon="coins" href="/rewards/overview">
