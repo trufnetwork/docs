@@ -231,11 +231,23 @@ The fix is to clear the chain data and let the node restore from a snapshot, as 
   </Step>
 
   <Step title="Start the node and watch the restore">
+    With state sync on, the node finds an empty database, downloads a snapshot from its trusted provider, loads it, then syncs blocks to the tip. On mainnet that took a few hours in one test. State sync is on when the `enable` line next to `trusted_providers` in `config.toml` says `true` and `trusted_providers` lists a node. If it is off, the node replays the chain from genesis instead, which takes much longer.
+
+    Finding a snapshot can take several minutes. Older configurations allow only `max_retries = 3`, and then the node gives up after about a minute and logs `Statesync exhausted its retries, falling back to block sync`. Before you start the node, raise the limit to 500, as the quickstart sets it, and check the section:
+
+    ```bash
+    $SUDO cp "$NODE_ROOT/config.toml" "$NODE_ROOT/config.toml.bak.$(date +%Y%m%d_%H%M%S)"
+    $SUDO awk '/^\[/{sec=$0} sec ~ /state.?sync/ && /^[[:space:]]*max_retries[[:space:]]*=/{sub(/=.*/,"= 500")} {print}' "$NODE_ROOT/config.toml" | $SUDO tee "$NODE_ROOT/config.toml.new" >/dev/null
+    $SUDO mv "$NODE_ROOT/config.toml.new" "$NODE_ROOT/config.toml"
+    $SUDO awk '/^\[/{sec=$0} sec ~ /state.?sync/' "$NODE_ROOT/config.toml" | grep -vE '^\s*#|^\s*$'
+    ```
+
+    If the node already fell back to block sync, stop it and repeat the first two steps before you start it again.
+
     ```bash
     sudo systemctl start kwild 2>/dev/null || { nohup $SUDO "$KWILD_BIN" start --root "$NODE_ROOT" > ~/kwild.out 2>&1 < /dev/null & }
     ```
 
-    With state sync on, the node finds an empty database, downloads a snapshot from its trusted provider, loads it, then syncs blocks to the tip. On mainnet that took a few hours in one test. State sync is on when the `enable` line next to `trusted_providers` in `config.toml` says `true` and `trusted_providers` lists a node. Check with `$SUDO grep -nE -B6 '^trusted_providers' "$NODE_ROOT/config.toml"`. If it is off, the node replays the chain from genesis instead, which takes much longer.
 
     When the node has caught up, delete the old data with `$SUDO rm -rf "$NODE_ROOT".chaindata-old.*`.
   </Step>
