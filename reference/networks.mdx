@@ -33,13 +33,9 @@ The values below come from the [fact sheet](/reference/fact-sheet#networks-and-e
 
     ### Attestation signer
 
-    Attestations are signed by the node leading the network. A contract that verifies them checks the signature against this address.
+    Attestations are signed by the node leading the network, so a contract that verifies them checks the signature against the leader's address. The leader can change, so derive the address from the network instead of copying it. See [Find the signing address](#find-the-signing-address) below.
 
-    | Leader node key | Signing address |
-    | --- | --- |
-    | `0373a2fc68cc26fc37b0a5cf1fb800140f986a9fdffd47b5673255789fe2644d52` | `0xe89EB212c4dBce9576DeC2cf079d7e4580A60A91` |
-
-    On 2026-12-17 a mainnet attestation from block 3388829 verified against this address with the [evm-contracts](https://github.com/trufnetwork/evm-contracts) library. The leader has changed before, so a consumer contract should let its owner update the address it trusts. See [Attestations](/sdk/attestations).
+    On 2026-12-17 the mainnet leader key was `0373a2fc68cc26fc37b0a5cf1fb800140f986a9fdffd47b5673255789fe2644d52`, which gives the address `0xe89EB212c4dBce9576DeC2cf079d7e4580A60A91`. A mainnet attestation from block 3388829 verified against it with the [evm-contracts](https://github.com/trufnetwork/evm-contracts) library.
   </Tab>
   <Tab title="Testnet">
     ### Connect
@@ -66,10 +62,31 @@ The values below come from the [fact sheet](/reference/fact-sheet#networks-and-e
 
     ### Attestation signer
 
-    | Leader node key | Signing address |
-    | --- | --- |
-    | `0368d4f915451a5c58782b804c49cc784bfcd2866e8f6c21799e3577f2441a5799` | `0x231ea6C42aD77036237EF1C6398b76D0afc7Fd9e` |
+    Derive the testnet signing address the same way, from a node that follows testnet. See [Find the signing address](#find-the-signing-address) below.
 
-    On 2026-12-17 a testnet attestation from block 16227023 verified against this address with the [evm-contracts](https://github.com/trufnetwork/evm-contracts) library.
+    On 2026-12-17 the testnet leader key was `0368d4f915451a5c58782b804c49cc784bfcd2866e8f6c21799e3577f2441a5799`, which gives the address `0x231ea6C42aD77036237EF1C6398b76D0afc7Fd9e`. A testnet attestation from block 16227023 verified against it.
   </Tab>
 </Tabs>
+
+## Find the signing address
+
+Ask your node for the current leader's public key, then turn the key into an Ethereum address. The first command needs `curl` and `jq`, and the second needs Node.js. The [SDK setup](/sdk/setup) installs both.
+
+```bash
+KEY=$(curl -s http://127.0.0.1:8484/rpc/v1 -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"chain.consensus_params","params":{}}' | jq -r .result.leader.key)
+echo "leader key: $KEY"
+
+mkdir -p ~/tn-signer && cd ~/tn-signer && npm init -y >/dev/null && npm install --silent ethers
+node -e 'console.log("signing address:", require("ethers").computeAddress("0x" + process.argv[1]))' "$KEY"
+```
+
+On mainnet on 2026-12-17 this printed:
+
+```text
+leader key: 0373a2fc68cc26fc37b0a5cf1fb800140f986a9fdffd47b5673255789fe2644d52
+signing address: 0xe89EB212c4dBce9576DeC2cf079d7e4580A60A91
+```
+
+Use the address your own node reports. When the leader changes, attestations from then on are signed by the new leader, so a consumer contract should let its owner update the address it trusts.
+
