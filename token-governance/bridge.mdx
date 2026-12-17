@@ -1,61 +1,35 @@
 ---
 title: Bridge
-description: Learn how to securely bridge TRUF tokens between Ethereum, Arbitrum, Base, and Solana using Chainlink's CCIP.
+description: Move TRUF between Ethereum, Arbitrum, Base and Solana with the token bridge at token.truf.network.
 ---
 
-**Bridge your TRUF tokens here:**  
-➡️ [token.truf.network/bridge](https://token.truf.network/bridge)
+The token bridge at [token.truf.network/bridge](https://token.truf.network/bridge) moves \$TRUF between Ethereum, Arbitrum, Base and Solana using [Chainlink CCIP](https://chain.link/cross-chain). The token addresses on each chain are listed on [Get TRUF](/token-governance/get-truf-token#contract-addresses).
 
-TRUF.NETWORK utilizes the Chainlink Cross-Chain Interoperability Protocol (CCIP) to securely bridge TRUF tokens between Ethereum, Arbitrum, Base, and Solana. This bridge leverages Chainlink CCIP for secure and programmable token transfers across different blockchain networks. CCIP is designed for high security and scalability, employing a Risk Management Network to monitor for malicious activity continuously. TRUF.NETWORK is an official Chainlink Build partner and among the early adopters to launch with CCIP, highlighting its role in enhancing cross-chain interoperability.
+<Note>
+This is not the [TRUF.NETWORK](https://truf.network) deposit bridge. To deposit \$TRUF from Ethereum onto TRUF.NETWORK, see [Bridge tokens](/sdk/bridging).
+</Note>
 
-## How to Bridge
+## How to bridge
 
-1. **Acquire TRUF Tokens:**
-- Ensure you have TRUF tokens in your wallet. If not, learn how to [get TRUF here](/get-truf-token).
+1. Make sure you hold \$TRUF on the chain you are bridging from. If you do not, see [Get TRUF](/token-governance/get-truf-token).
+2. Open the [token bridge](https://token.truf.network/bridge) and connect your wallet on the source chain.
+3. Enter the amount, choose the destination chain, and enter the destination address.
+4. Approve the bridge contract to spend your \$TRUF, then confirm the transfer.
 
-2. **Access the Bridge Interface:**
-- Visit the bridge interface and select the network where your current TRUF tokens reside.
+A transfer can take up to 30 minutes to arrive.
 
-3. **Initiate the Transfer:**
-- Input the amount you want to transfer, select the destination chain of choice, enter your destination address, and click "Confirm".
+## Limits
 
-4. **Approve the Contract:**
-- Approve the contract to use your TRUF for bridging purposes before completing the transaction.
+The amount you can bridge at any moment depends on recent bridging volume, so the maximum the bridge accepts may change from one transfer to the next.
 
-*Note:* The bridge process can sometimes take up to 30 minutes to complete.
-
-## Bridge FAQs
-
-**How does the TRUF.NETWORK bridge work?**
-
-TRUF.NETWORK bridge UI uses Chainlink's CCIP for fast, secure, and reliable TRUF token transfers between Ethereum, Arbitrum, Base, and Solana networks.
-
-**What security measures are in place for the bridge?**
-
-Chainlink's CCIP employs a Risk Management Network to continuously monitor for malicious activities, ensuring high security and scalability.
-
-**Can I bridge tokens between Ethereum and Arbitrum using TRUF.NETWORK's platform?**
-
-Yes, you can seamlessly bridge tokens between Ethereum, Arbitrum, Base, and Solana using the integrated CCIP Bridge on our platform.
-
-**Will the number of tokens I can bridge vary?**
-
-Yes, the maximum number of tokens you can bridge at any time may vary depending on recent bridging volumes. The overall maximum of bridgeable tokens is 100,000 TRUF.
-
----
-
-## Bridge Walkthrough Video
-
-Watch this step-by-step guide to learn how to bridge TRUF tokens:
+## Walkthrough video
 
 <iframe
-    width="100%"
-    height="400"
-    src="https://www.youtube.com/embed/JMYRREydEHQ"
-    title="Bridge Walkthrough Video"
-    frameborder="0"
-    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-    allowfullscreen
+  width="100%"
+  height="400"
+  src="https://www.youtube.com/embed/JMYRREydEHQ"
+  title="Bridge walkthrough video"
+  frameborder="0"
+  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+  allowfullscreen
 ></iframe>
-
----

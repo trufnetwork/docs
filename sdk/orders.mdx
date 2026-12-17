@@ -1,0 +1,692 @@
+---
+title: "Orders"
+description: "Read the order book and your positions, and buy, sell, split and cancel orders with the JavaScript, Python or Go SDK."
+---
+
+Orders are how you trade a market's YES and NO shares. You can read the book without funds. To place an order you need collateral on the network. The rules, limits and fees are in the [fact sheet](/reference/fact-sheet#markets) and on the [trading orders](/trading/orders) page. This page shows the calls.
+
+## Before you start
+
+Finish [set up the SDK](/sdk/setup) for your language. Reads need no funds.
+
+## Read the order book
+
+The program picks an open market, then prints the best bid and ask, the volume at each price, the first orders in the YES book, and your own positions.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+
+// Reads need no funds. A throwaway key satisfies the client and is never saved.
+const wallet = Wallet.createRandom();
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+const orderbook = client.loadOrderbookAction();
+
+const [market] = await orderbook.listMarkets({ settledFilter: false, limit: 1 });
+console.log("market:", market.id);
+
+// The best YES bid and ask, in cents
+const best = await orderbook.getBestPrices(market.id, true);
+console.log("best bid:", best.bestBid, "best ask:", best.bestAsk, "spread:", best.spread);
+
+// Volume at each price level on the YES side
+const depth = await orderbook.getMarketDepth(market.id, true);
+for (const level of depth.slice(0, 3)) {
+  console.log(`${level.price}c  buy ${level.buyVolume}  sell ${level.sellVolume}`);
+}
+
+// Every open order and holding on the YES side. A negative price is a buy order.
+const book = await orderbook.getOrderBook(market.id, true);
+for (const order of book.slice(0, 3)) {
+  const side = order.price < 0 ? "buy" : order.price > 0 ? "sell" : "holding";
+  console.log(side, Math.abs(Number(order.price)), "cents,", order.amount, "shares");
+}
+
+// The signed-in wallet's own positions. A new wallet has none.
+console.log("my positions:", await orderbook.getUserPositions());
+```
+
+```python Python
+import os
+import secrets
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+
+# Reads need no funds. A throwaway key satisfies the client and is never saved.
+client = TNClient(endpoint, secrets.token_hex(32))
+
+market = client.list_markets(settled_filter=False, limit=1)[0]
+print("market:", market["id"])
+
+# The best YES bid and ask, in cents
+best = client.get_best_prices(market["id"], True)
+print("best bid:", best["best_bid"], "best ask:", best["best_ask"], "spread:", best["spread"])
+
+# Volume at each price level on the YES side
+for level in client.get_market_depth(market["id"], True)[:3]:
+    print(f"{level['price']}c  buy {level['buy_volume']}  sell {level['sell_volume']}")
+
+# Every open order and holding on the YES side. A negative price is a buy order.
+for order in client.get_order_book(market["id"], True)[:3]:
+    price = order["price"]
+    side = "buy" if price < 0 else "sell" if price > 0 else "holding"
+    print(side, abs(price), "cents,", order["amount"], "shares")
+
+# The signed-in wallet's own positions. A new wallet has none.
+print("my positions:", client.get_user_positions())
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+)
+
+// cents prints a price, or "none" when the book has no order on that side.
+func cents(p *int) any {
+	if p == nil {
+		return "none"
+	}
+	return *p
+}
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+
+	// Reads need no funds. A throwaway key satisfies the client and is never saved.
+	key, _, err := crypto.GenerateSecp256k1Key(nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key.(*crypto.Secp256k1PrivateKey)}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	orderbook, err := client.LoadOrderBook()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	settled, limit := false, 1
+	markets, err := orderbook.ListMarkets(ctx, types.ListMarketsInput{SettledFilter: &settled, Limit: &limit})
+	if err != nil {
+		log.Fatal(err)
+	}
+	id := markets[0].ID
+	fmt.Println("market:", id)
+
+	// The best YES bid and ask, in cents
+	best, err := orderbook.GetBestPrices(ctx, types.GetBestPricesInput{QueryID: id, Outcome: true})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("best bid:", cents(best.BestBid), "best ask:", cents(best.BestAsk), "spread:", cents(best.Spread))
+
+	// Volume at each price level on the YES side
+	depth, err := orderbook.GetMarketDepth(ctx, types.GetMarketDepthInput{QueryID: id, Outcome: true})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, level := range depth[:min(3, len(depth))] {
+		fmt.Printf("%dc  buy %d  sell %d\n", level.Price, level.BuyVolume, level.SellVolume)
+	}
+
+	// Every open order and holding on the YES side. A negative price is a buy order.
+	book, err := orderbook.GetOrderBook(ctx, types.GetOrderBookInput{QueryID: id, Outcome: true})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, order := range book[:min(3, len(book))] {
+		side := "holding"
+		if order.Price < 0 {
+			side = "buy"
+		} else if order.Price > 0 {
+			side = "sell"
+		}
+		fmt.Println(side, max(order.Price, -order.Price), "cents,", order.Amount, "shares")
+	}
+
+	// The signed-in wallet's own positions. A new wallet has none.
+	positions, err := orderbook.GetUserPositions(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("my positions:", len(positions))
+}
+```
+
+</CodeGroup>
+
+Save the program as `~/tn-js/orders-read.js`, `~/tn-py/orders-read.py` or `~/tn-go/orders-read.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node orders-read.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python orders-read.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run orders-read.go
+```
+
+</CodeGroup>
+
+### What you get back
+
+This is a real testnet run. All three languages print the same:
+
+<CodeGroup>
+
+```text JavaScript
+market: 108599
+best bid: 10 best ask: 65 spread: 55
+10c  buy 40  sell 0
+65c  buy 0  sell 30
+buy 10 cents, 40 shares
+sell 65 cents, 30 shares
+my positions: []
+```
+
+```text Python
+market: 108599
+best bid: 10 best ask: 65 spread: 55
+10c  buy 40  sell 0
+65c  buy 0  sell 30
+buy 10 cents, 40 shares
+sell 65 cents, 30 shares
+my positions: []
+```
+
+```text Go
+market: 108599
+best bid: 10 best ask: 65 spread: 55
+10c  buy 40  sell 0
+65c  buy 0  sell 30
+buy 10 cents, 40 shares
+sell 65 cents, 30 shares
+my positions: 0
+```
+
+</CodeGroup>
+
+Prices are in cents. In an order book entry, a negative price is a buy order, a positive price is a sell order, and a price of 0 is shares someone holds. The best bid is the highest buy price and the best ask is the lowest sell price. Volumes count shares.
+
+| Read | JavaScript | Python | Go |
+| --- | --- | --- | --- |
+| Best prices | `getBestPrices(id, outcome)` | `get_best_prices(id, outcome)` | `GetBestPrices` |
+| Depth by price | `getMarketDepth(id, outcome)` | `get_market_depth(id, outcome)` | `GetMarketDepth` |
+| Both outcomes in one read | `getFullMarketDepth(id)` | `get_full_market_depth(id)` | `GetFullMarketDepth` |
+| Every order | `getOrderBook(id, outcome)` | `get_order_book(id, outcome)` | `GetOrderBook` |
+| Your positions | `getUserPositions()` | `get_user_positions()` | `GetUserPositions` |
+| Your locked collateral | `getUserCollateral()` | `get_user_collateral()` | `GetUserCollateral` |
+
+`outcome` is `true` for YES and `false` for NO. When you compare YES with NO, use the full-depth read, because two separate reads can see the book at different moments.
+
+## Place and cancel orders
+
+Placing an order needs collateral on the network. On testnet that is TT2. [Get free test tokens](/quickstart#2-get-free-test-tokens) first.
+
+Collateral is a token you hold on the network. A market's bridge decides which one. On testnet, markets use `hoodi_tt2`. A buy order locks its price times its shares. A sell order needs shares you own. See [bridge tokens](/sdk/bridging) to get collateral.
+
+### Buy and cancel
+
+The program bids 10 cents a share for 20 YES shares, shows it in your positions, and cancels it. The JavaScript program stops before the cancel, for the reason in the notes below.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+const wallet = new Wallet(process.env.TN_PRIVATE_KEY);
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+const orderbook = client.loadOrderbookAction();
+const [market] = await orderbook.listMarkets({ settledFilter: false, limit: 1 });
+
+// 1. Bid 10 cents a share for 20 YES shares. The collateral is locked now.
+const buy = await orderbook.placeBuyOrder({
+  queryId: market.id,
+  outcome: true, // true is YES, false is NO
+  price: 10,
+  amount: 20,
+});
+await client.waitForTx(buy.data.tx_hash);
+
+// 2. See it in your positions. A buy order has a negative price.
+for (const p of await orderbook.getUserPositions()) {
+  console.log(p.queryId, p.outcome ? "YES" : "NO", p.price, p.amount);
+}
+
+// 3. Cancelling a buy order is not possible in sdk-js 0.7.21. Its cancelOrder
+// would need to send -10, which the encoder rejects. See the notes below.
+// Cancelling a sell order, which has a positive price, works.
+```
+
+```python Python
+import os
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
+
+market = client.list_markets(settled_filter=False, limit=1)[0]
+
+# 1. Bid 10 cents a share for 20 YES shares. The collateral is locked now.
+# outcome: True is YES, False is NO. The call waits for the node.
+client.place_buy_order(market["id"], True, 10, 20)
+
+# 2. See it in your positions. A buy order has a negative price.
+for p in client.get_user_positions():
+    print(p["query_id"], "YES" if p["outcome"] else "NO", p["price"], p["amount"])
+
+# 3. Cancel it. Pass the order's price with its sign: -10 for this buy order.
+client.cancel_order(market["id"], True, -10)
+print("order cancelled")
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	kwiltypes "github.com/trufnetwork/kwil-db/core/types"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+)
+
+// waitOK waits for a transaction and stops if the node rejected it.
+func waitOK(ctx context.Context, client *tnclient.Client, tx kwiltypes.Hash) {
+	resp, err := client.WaitForTx(ctx, tx, time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if resp.Result.Code != 0 {
+		log.Fatalf("transaction failed: %s", resp.Result.Log)
+	}
+}
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+	key, err := crypto.Secp256k1PrivateKeyFromHex(os.Getenv("TN_PRIVATE_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	orderbook, err := client.LoadOrderBook()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	settled, limit := false, 1
+	markets, err := orderbook.ListMarkets(ctx, types.ListMarketsInput{SettledFilter: &settled, Limit: &limit})
+	if err != nil {
+		log.Fatal(err)
+	}
+	id := markets[0].ID
+
+	// 1. Bid 10 cents a share for 20 YES shares. The collateral is locked now.
+	tx, err := orderbook.PlaceBuyOrder(ctx, types.PlaceBuyOrderInput{
+		QueryID: id,
+		Outcome: true, // true is YES, false is NO
+		Price:   10,
+		Amount:  20,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+
+	// 2. See it in your positions. A buy order has a negative price.
+	positions, err := orderbook.GetUserPositions(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, p := range positions {
+		fmt.Println(p.QueryID, p.Outcome, p.Price, p.Amount)
+	}
+
+	// 3. Cancel it. Pass the order's price with its sign: -10 for this buy order.
+	tx, err = orderbook.CancelOrder(ctx, types.CancelOrderInput{QueryID: id, Outcome: true, Price: -10})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+	fmt.Println("order cancelled")
+}
+```
+
+</CodeGroup>
+
+Save the program as `~/tn-js/orders-buy.js`, `~/tn-py/orders-buy.py` or `~/tn-go/orders-buy.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node orders-buy.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python orders-buy.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run orders-buy.go
+```
+
+</CodeGroup>
+
+### Split and sell
+
+A split locks one dollar of collateral per pair, gives you one YES share and one NO share for each, keeps the YES shares and lists the NO shares for sale at 100 minus your YES price. A sell order offers shares you hold.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+const wallet = new Wallet(process.env.TN_PRIVATE_KEY);
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+const orderbook = client.loadOrderbookAction();
+const [market] = await orderbook.listMarkets({ settledFilter: false, limit: 1 });
+
+// Split: lock collateral for 20 YES and NO pairs, keep the YES shares,
+// and offer the NO shares for sale at 100 minus 60 = 40 cents.
+const split = await orderbook.placeSplitLimitOrder({
+  queryId: market.id,
+  truePrice: 60, // your YES price in cents
+  amount: 20, // pairs
+});
+await client.waitForTx(split.data.tx_hash);
+
+// Sell: offer 10 of the YES shares you now hold at 65 cents each.
+const sell = await orderbook.placeSellOrder({
+  queryId: market.id,
+  outcome: true,
+  price: 65,
+  amount: 10,
+});
+await client.waitForTx(sell.data.tx_hash);
+console.log("split and sell orders placed");
+```
+
+```python Python
+import os
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
+
+market = client.list_markets(settled_filter=False, limit=1)[0]
+
+# Split: lock collateral for 20 YES and NO pairs, keep the YES shares,
+# and offer the NO shares for sale at 100 minus 60 = 40 cents.
+client.place_split_limit_order(market["id"], 60, 20)  # YES price in cents, pairs
+
+# Sell: offer 10 of the YES shares you now hold at 65 cents each.
+client.place_sell_order(market["id"], True, 65, 10)
+print("split and sell orders placed")
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	kwiltypes "github.com/trufnetwork/kwil-db/core/types"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+)
+
+// waitOK waits for a transaction and stops if the node rejected it.
+func waitOK(ctx context.Context, client *tnclient.Client, tx kwiltypes.Hash) {
+	resp, err := client.WaitForTx(ctx, tx, time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if resp.Result.Code != 0 {
+		log.Fatalf("transaction failed: %s", resp.Result.Log)
+	}
+}
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+	key, err := crypto.Secp256k1PrivateKeyFromHex(os.Getenv("TN_PRIVATE_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	orderbook, err := client.LoadOrderBook()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	settled, limit := false, 1
+	markets, err := orderbook.ListMarkets(ctx, types.ListMarketsInput{SettledFilter: &settled, Limit: &limit})
+	if err != nil {
+		log.Fatal(err)
+	}
+	id := markets[0].ID
+
+	// Split: lock collateral for 20 YES and NO pairs, keep the YES shares,
+	// and offer the NO shares for sale at 100 minus 60 = 40 cents.
+	tx, err := orderbook.PlaceSplitLimitOrder(ctx, types.PlaceSplitLimitOrderInput{
+		QueryID:   id,
+		TruePrice: 60, // your YES price in cents
+		Amount:    20, // pairs
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+
+	// Sell: offer 10 of the YES shares you now hold at 65 cents each.
+	tx, err = orderbook.PlaceSellOrder(ctx, types.PlaceSellOrderInput{QueryID: id, Outcome: true, Price: 65, Amount: 10})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+	fmt.Println("split and sell orders placed")
+}
+```
+
+</CodeGroup>
+
+Save the program as `~/tn-js/orders-split.js`, `~/tn-py/orders-split.py` or `~/tn-go/orders-split.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node orders-split.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python orders-split.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run orders-split.go
+```
+
+</CodeGroup>
+
+### Parameters
+
+| Input | JavaScript | Python | Go | Meaning |
+| --- | --- | --- | --- | --- |
+| Market | `queryId` | `query_id` | `QueryID` | The market's id. |
+| Outcome | `outcome` | `outcome` | `Outcome` | `true` for YES, `false` for NO. |
+| Price | `price` | `price` | `Price` | Whole cents from 1 to 99. |
+| Amount | `amount` | `amount` | `Amount` | Number of shares. A split counts pairs. |
+| YES price (split) | `truePrice` | `true_price` | `TruePrice` | Your YES price. The NO side is listed at 100 minus this. |
+| Cancel price | `price` | `price` | `Price` | The order's price with its sign: negative for a buy order, positive for a sell order. |
+
+Notes:
+
+- To cancel a buy order placed at 10 cents, pass `-10`. You cannot cancel a holding (price 0).
+- **JavaScript cannot cancel a buy order.** `cancelOrder({ price: -10 })` fails in sdk-js 0.7.21 with `Number out of bounds for safe integer representation`, because the encoder only takes non-negative integers. It cancels sell orders, which have a positive price. To cancel a buy order, use the Python or Go SDK.
+- Python and Go `place` calls wait on the node only when you ask. The examples wait.
+- Matching and the trade price are explained in [trading orders](/trading/orders).
+- To change an order's price or size in one step, use `changeBid` and `changeAsk` (`change_bid`, `change_ask`, `ChangeBid`, `ChangeAsk`).
+
+### What you get back
+
+The calls return a transaction. If the node accepts it, your positions change. This is the real output on testnet for the buy program. It lists every position of the wallet, with the market, the side, the price and the shares. A negative price is a buy order, a positive price is a sell order and 0 is shares held. Your list will differ. The JavaScript program stops before the cancel, as the notes above explain.
+
+<CodeGroup>
+
+```text JavaScript
+108596 YES -10 60
+108599 NO 40 60
+108599 YES 65 30
+108599 YES 0 30
+108599 YES -10 120
+```
+
+```text Python
+108596 YES -10 60
+108599 NO 40 60
+108599 YES 65 30
+108599 YES 0 30
+108599 YES -10 140
+order cancelled
+```
+
+```text Go
+108596 true -10 60
+108599 false 40 60
+108599 true 65 30
+108599 true 0 30
+108599 true -10 20
+order cancelled
+```
+
+</CodeGroup>
+
+The split program places its orders and prints one line:
+
+<CodeGroup>
+
+```text JavaScript
+split and sell orders placed
+```
+
+```text Python
+split and sell orders placed
+```
+
+```text Go
+split and sell orders placed
+```
+
+</CodeGroup>
+
+A wallet with too little collateral is refused:
+
+<CodeGroup>
+
+```text JavaScript
+Error: Transaction failed: status 200 : log message ERROR: Insufficient balance. Required: 2000000000000000000 base units ($2)
+```
+
+```text Python
+RuntimeError: transaction failed: ERROR: Insufficient balance. Required: 2000000000000000000 base units ($2)
+```
+
+```text Go
+transaction failed: ERROR: Insufficient balance. Required: 2000000000000000000 base units ($2)
+```
+
+</CodeGroup>
+
+## Common errors
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `Insufficient balance. Required: ... base units` | The wallet has too little collateral for the order. | Deposit more. See [bridge tokens](/sdk/bridging). |
+| A price or amount error | The price is outside 1 to 99, or the amount is above the limit in the fact sheet. | Stay inside the limits. |
+| An error that trading has ended | The market's settle time has passed. | Orders stop at the settle time. |
+| An error on a sell | You do not hold enough shares. | Check [your positions](#read-the-order-book). |
+| `transaction failed` (Go) | The node ran and refused the transaction. | Read `resp.Result.Log`. |
+
+## Next
+
+- [Markets](/sdk/markets) finds the market to trade.
+- [Settlement](/sdk/settlement) shows what happens at the end.
+- [Bridge tokens](/sdk/bridging) moves collateral in and out.

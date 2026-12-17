@@ -1,0 +1,92 @@
+---
+title: "Networks and addresses"
+description: "Chain IDs, connection details, explorers and contract addresses for TRUF.NETWORK mainnet and testnet."
+---
+
+TRUF.NETWORK runs two networks. Mainnet uses real collateral. Testnet uses test tokens and needs no real funds, so use it to rehearse. Each network has its own chain ID, bridges and contract addresses.
+
+The values below come from the [fact sheet](/reference/fact-sheet#networks-and-endpoints), which links every value to its source.
+
+<Tabs>
+  <Tab title="Mainnet">
+    ### Connect
+
+    | Setting | Value |
+    | --- | --- |
+    | Chain ID | `tn-v2.1` |
+    | Your own node | `http://localhost:8484`. Install and sync one by following the [node quickstart](/node/quickstart). |
+    | Trufscan API v1 base URL | `https://api.trufscan.io/mainnet/v1/`. The API is in private beta. `health` and `capabilities` are open. Other routes need a key. See [Authentication](/api/authentication). |
+    | Explorer | [trufscan.io](https://trufscan.io) |
+
+    Your node follows one network. Point your app at a node that follows mainnet to use mainnet.
+
+    ### Contract addresses
+
+    | Contract | Chain | Address | Explorer |
+    | --- | --- | --- | --- |
+    | \$TRUF token (ERC-20, symbol `TRUF`, 18 decimals) | Ethereum | `0x243c9be13faba09f945ccc565547293337da0ad7` | [Etherscan](https://etherscan.io/token/0x243c9be13faba09f945ccc565547293337da0ad7) |
+    | \$TRUF bridge, node name `eth_truf` | Ethereum | `0x5E4d32D5072A2cF94E4A20CD715E1aa76Cd52e43` | [Etherscan](https://etherscan.io/address/0x5E4d32D5072A2cF94E4A20CD715E1aa76Cd52e43) |
+    | USDC bridge, node name `eth_usdc` | Ethereum | `0x67f087bC88E36721919A4531b83C62C5022Ca810` | [Etherscan](https://etherscan.io/address/0x67f087bC88E36721919A4531b83C62C5022Ca810) |
+    | USDC token held by the USDC bridge (6 decimals) | Ethereum | `0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48` | [Etherscan](https://etherscan.io/token/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48) |
+
+    Bridges move tokens between Ethereum and TRUF.NETWORK. See [Bridge tokens](/sdk/bridging) for how to use them.
+
+    ### Attestation signer
+
+    Attestations are signed by the node leading the network, so a contract that verifies them checks the signature against the leader's address. The leader can change, so derive the address from the network instead of copying it. See [Find the signing address](#find-the-signing-address) below.
+
+    On 2026-12-17 the mainnet leader key was `0373a2fc68cc26fc37b0a5cf1fb800140f986a9fdffd47b5673255789fe2644d52`, which gives the address `0xe89EB212c4dBce9576DeC2cf079d7e4580A60A91`. A mainnet attestation from block 3388829 verified against it with the [evm-contracts](https://github.com/trufnetwork/evm-contracts) library.
+  </Tab>
+  <Tab title="Testnet">
+    ### Connect
+
+    | Setting | Value |
+    | --- | --- |
+    | Chain ID | `testnet-v1` |
+    | Your own node | `http://localhost:8484`. Install and sync one by following the [node quickstart](/node/quickstart). |
+    | Trufscan API v1 base URL | `https://api.trufscan.io/testnet/v1/`. The API is in private beta. `health` and `capabilities` are open. Other routes need a key. See [Authentication](/api/authentication). |
+    | Explorer | [trufscan.io](https://trufscan.io) |
+
+    Your node follows one network. Point your app at a node that follows testnet to use testnet.
+
+    ### Contract addresses
+
+    | Contract | Chain | Address | Explorer |
+    | --- | --- | --- | --- |
+    | Test token TT (18 decimals) | Hoodi | `0x263ce78fef26600e4e428cebc91c2a52484b4fbf` | [Hoodi Etherscan](https://hoodi.etherscan.io/token/0x263ce78fef26600e4e428cebc91c2a52484b4fbf) |
+    | TT bridge, node name `hoodi_tt` | Hoodi | `0x878d6aaeb6e746033f50b8dc268d54b4631554e7` | [Hoodi Etherscan](https://hoodi.etherscan.io/address/0x878d6aaeb6e746033f50b8dc268d54b4631554e7) |
+    | Test token TT2 (18 decimals) | Hoodi | `0x1591DeAa21710E0BA6CC1b15F49620C9F65B2dEd` | [Hoodi Etherscan](https://hoodi.etherscan.io/token/0x1591DeAa21710E0BA6CC1b15F49620C9F65B2dEd) |
+    | TT2 bridge, node name `hoodi_tt2` | Hoodi | `0x80D9B3b6941367917816d36748C88B303f7F1415` | [Hoodi Etherscan](https://hoodi.etherscan.io/address/0x80D9B3b6941367917816d36748C88B303f7F1415) |
+
+    The `hoodi_tt` bridge takes the fee token on testnet. The `hoodi_tt2` bridge takes the token that backs market orders. See [Bridge tokens](/sdk/bridging) for how to use them.
+
+    ### Attestation signer
+
+    Derive the testnet signing address the same way, from a node that follows testnet. See [Find the signing address](#find-the-signing-address) below.
+
+    On 2026-12-17 the testnet leader key was `0368d4f915451a5c58782b804c49cc784bfcd2866e8f6c21799e3577f2441a5799`, which gives the address `0x231ea6C42aD77036237EF1C6398b76D0afc7Fd9e`. A testnet attestation from block 16227023 verified against it.
+  </Tab>
+</Tabs>
+
+## Find the signing address
+
+Ask your node for the current leader's public key, then turn the key into an Ethereum address. The block reads `TN_NODE_URL` from [SDK setup](/sdk/setup) if you set it, and uses your own node on `127.0.0.1:8484` otherwise. The first command needs `curl` and `jq`, and the second needs Node.js from [SDK setup](/sdk/setup). Install `jq` with `sudo apt-get install -y jq curl` on Ubuntu or `brew install jq` on macOS.
+
+```bash
+KEY=$(curl -s "${TN_NODE_URL:-http://127.0.0.1:8484}/rpc/v1" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"chain.consensus_params","params":{}}' | jq -r .result.leader.key)
+echo "leader key: $KEY"
+
+mkdir -p ~/tn-signer && cd ~/tn-signer && npm init -y >/dev/null && npm install --silent ethers
+node -e 'console.log("signing address:", require("ethers").computeAddress("0x" + process.argv[1]))' "$KEY"
+```
+
+On mainnet on 2026-12-17 this printed:
+
+```text
+leader key: 0373a2fc68cc26fc37b0a5cf1fb800140f986a9fdffd47b5673255789fe2644d52
+signing address: 0xe89EB212c4dBce9576DeC2cf079d7e4580A60A91
+```
+
+Use the address your own node reports. When the leader changes, attestations from then on are signed by the new leader, so a consumer contract should let its owner update the address it trusts.
+

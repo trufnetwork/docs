@@ -1,0 +1,60 @@
+---
+title: "Glossary"
+description: "Plain definitions of the terms used across the TRUF.NETWORK docs, each linked to the page that explains it."
+---
+
+**Attestation.** A signed record of one query result. It holds the data provider, the stream, the action, its arguments and the result. A validator signs it, so a contract on another chain can check it. See [Attestations](/sdk/attestations).
+
+**Block leader.** The node that leads the block a transaction lands in. Some fees, such as the market creation fee and the attestation fee, are paid to it. See [Settlement](/trading/settlement).
+
+**Bridge.** A contract that moves tokens between Ethereum (Hoodi on testnet) and TRUF.NETWORK. You deposit on Ethereum to get a balance on the network, and you withdraw on the network and claim on Ethereum. Each bridge has a name, such as `eth_truf`. See [Bridge tokens](/sdk/bridging).
+
+**Chain ID.** The name of a TRUF.NETWORK network: `tn-v2.1` on mainnet and `testnet-v1` on testnet. See [Networks and addresses](/reference/networks).
+
+**Collateral.** The token a market holds to back its shares. Each market uses one collateral token, chosen when it is created. See [Markets](/trading/markets).
+
+**Composed stream.** A stream whose values are calculated from other streams, with a weight for each one. See [Composed streams](/sdk/composed-streams).
+
+**Data provider.** The wallet address that owns a stream. On a market about one of its streams, the data provider receives 12.5% of the settlement fee. See [Read stream data](/sdk/read-streams) and [Fees](/trading/fees).
+
+**INVALID outcome.** A result a market reaches when its data never arrives in time, or when the question cannot be answered. Every share is paid 0.50, and no fee is taken. See [Settlement](/trading/settlement).
+
+**Liquidity provider.** A trader who keeps matched, two-sided orders close to the midpoint while a market is open. Liquidity providers share 75% of the settlement fee. See [Liquidity rewards](/rewards/overview).
+
+**Mainnet.** The live TRUF.NETWORK network, where markets use real collateral. See [Networks and addresses](/reference/networks).
+
+**Market.** A yes or no question about one data stream, answered at a set time. Traders buy and sell YES and NO shares on it. See [Markets](/trading/markets).
+
+**Midpoint.** Halfway between the best YES bid and the lowest YES ask, rounded down to a whole cent. Liquidity rewards are measured from it. See [Liquidity rewards](/rewards/overview).
+
+**Modular Agent Address (MAA).** The wallet a trading agent trades from. Two keys operate it: your owner key and the agent's key. See [Agentic trading overview](/agentic-trading/overview).
+
+**Node.** A program that follows one TRUF.NETWORK network, keeps its own copy of the data, and serves reads and transactions to your apps. It does not validate blocks. See [Node quickstart](/node/quickstart).
+
+**Order book.** The open buy and sell orders on a market, kept on the network itself. See [Orders](/trading/orders).
+
+**Pair.** One YES share and one NO share, which are backed by one unit of collateral together. On the liquidity reward pages, a pair can also mean two opposite orders from one participant that score together. See [Overview](/trading/overview) and [Calculation](/rewards/calculation).
+
+**Primitive stream.** A stream that holds records you insert yourself. A composed stream combines other streams instead. See [Publish stream data](/sdk/publish-streams).
+
+**Query.** The question a market asks of a stream. It names the data provider, the stream ID, the query action and the action's arguments. See [Markets](/trading/markets).
+
+**Settle time.** The set time for a market. Trading stops at the first block whose time reaches it, and the market can then be settled. See [Settlement](/trading/settlement).
+
+**Settlement.** The step that reads a market's outcome from a signed attestation and pays everyone in the same transaction. See [Settlement](/trading/settlement).
+
+**Share.** A YES or NO claim on a market. A winning share redeems for 0.98 units of collateral, and a losing share pays nothing. See [Settlement](/trading/settlement).
+
+**Split order.** An order that locks collateral to mint one YES and one NO share. It keeps the YES share and lists the NO share for sale at 100 minus your YES price. See [Orders](/trading/orders).
+
+**Spread.** The allowed distance from the midpoint for an order to earn rewards. It shrinks as the midpoint moves away from 50. See [Liquidity rewards](/rewards/overview).
+
+**Stream.** A named series of values over time. It is identified by its data provider and its stream ID. See [Read stream data](/sdk/read-streams).
+
+**Taxonomy.** The list of child streams, and their weights, that a composed stream is built from. See [Composed streams](/sdk/composed-streams).
+
+**Testnet.** The test TRUF.NETWORK network. It uses test tokens and needs no real funds. See [Networks and addresses](/reference/networks).
+
+**Trufscan.** The name of the TRUF.NETWORK explorer, [trufscan.io](https://trufscan.io), and of its Trufscan API v1. See [Trufscan API overview](/api/overview).
+
+**Validator.** A node that signs attestations and shares the validators' part of the settlement fee. See [Fees](/trading/fees).

@@ -1,0 +1,144 @@
+---
+title: "Networks and capabilities"
+description: "Choose a network and find out which namespaces it offers before you call it."
+---
+
+TRUF.NETWORK has two networks, `mainnet` and `testnet`. Each is a TRUF.NETWORK chain paired with the Ethereum chain its bridge settles against. The network is the first path segment of every route, so a request never mixes the two. For chain IDs, bridges and token addresses, see the [fact sheet](/reference/fact-sheet).
+
+An unknown network is a `400` with the code `invalid_argument` and `details.field` set to `network`. A path with no network segment is not a JSON error. The router answers it with the plain text `404 page not found`.
+
+## Check what a network offers
+
+Not every namespace is live on every network, and some are not live on either yet. `GET /{network}/v1/capabilities` returns the namespaces the network offers. It needs no key. Call it once at start-up and use it to decide what your client can do.
+
+To run the examples, first follow [Set up your machine](/api/overview#set-up-your-machine).
+
+<CodeGroup>
+
+```bash cURL
+for network in mainnet testnet; do
+  curl -s "https://api.trufscan.io/$network/v1/capabilities"
+  echo
+done
+```
+
+```javascript JavaScript
+for (const network of ["mainnet", "testnet"]) {
+  const res = await fetch(`https://api.trufscan.io/${network}/v1/capabilities`);
+  const body = await res.json();
+  if (!body.ok) throw new Error(`${body.error.code}: ${body.error.message}`);
+  console.log(network, body.data.namespaces.join(", "));
+}
+```
+
+```python Python
+import requests
+
+for network in ("mainnet", "testnet"):
+    res = requests.get(f"https://api.trufscan.io/{network}/v1/capabilities", timeout=30)
+    body = res.json()
+    if not body["ok"]:
+        raise SystemExit(f"{body['error']['code']}: {body['error']['message']}")
+    print(network, ", ".join(body["data"]["namespaces"]))
+```
+
+```go Go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strings"
+)
+
+func main() {
+	for _, network := range []string{"mainnet", "testnet"} {
+		res, err := http.Get("https://api.trufscan.io/" + network + "/v1/capabilities")
+		if err != nil {
+			log.Fatal(err)
+		}
+		var body struct {
+			OK   bool `json:"ok"`
+			Data struct {
+				Namespaces []string `json:"namespaces"`
+			} `json:"data"`
+			Error struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		err = json.NewDecoder(res.Body).Decode(&body)
+		res.Body.Close()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if !body.OK {
+			log.Fatalf("%s: %s", body.Error.Code, body.Error.Message)
+		}
+		fmt.Println(network, strings.Join(body.Data.Namespaces, ", "))
+	}
+}
+```
+
+```javascript SDK
+import { V1Client } from "@trufnetwork/sdk-js/v1";
+
+const client = new V1Client({
+  baseUrl: "https://api.trufscan.io",
+  network: "mainnet",
+  token: process.env.TRUFSCAN_API_KEY, // optional for capabilities
+});
+
+const caps = await client.loadCapabilities();
+console.log(caps.network, caps.namespaces.join(", "));
+```
+
+</CodeGroup>
+
+Each program prints one line per network:
+
+```text
+mainnet agents, bridge, chain, health, markets, streams
+testnet agents, bridge, chain, health, markets, streams
+```
+
+The full response for mainnet is:
+
+```json
+{
+  "ok": true,
+  "data": {
+    "network": "mainnet",
+    "namespaces": ["agents", "bridge", "chain", "health", "markets", "streams"]
+  },
+  "meta_data": {
+    "cursor": null,
+    "data_version": "v1.mainnet.agents.bridge.chain.health.markets.streams"
+  }
+}
+```
+
+`namespaces` is sorted. A namespace that is not in the list is not offered. `metadata` and `tx` are not in the list yet, so their routes are not live. See the [overview](/api/overview#namespaces) for the full set.
+
+## What your key adds
+
+Send a valid key and the answer gains two lists:
+
+- `permitted_namespaces` are the namespaces your key may use.
+- `permitted_networks` are the networks your key may use.
+
+`namespaces` still lists everything the network offers. So you can tell two cases apart:
+
+| A namespace is... | You get |
+|-------------------|---------|
+| Offered and permitted | The data |
+| Offered, but not in `permitted_namespaces` | `403` with `details.lever` set to `namespace` |
+| Not offered | `409` with the code `namespace_unavailable` |
+
+The `409` comes before the key check, so you see it even without a key. Its `details` name the `network` and the `namespace`.
+
+## Check network health
+
+`GET /{network}/v1/health` returns the node's status: the chain ID, whether the node reports itself healthy, whether it is syncing, and the latest block's height, time and age. A node that reports itself unhealthy still returns `200`, with `healthy` set to `false`, so check the field. If the gateway cannot be reached, the API returns `503` with the code `unavailable`. The [overview](/api/overview#make-your-first-call) has a runnable example.

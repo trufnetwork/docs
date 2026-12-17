@@ -1,0 +1,385 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "version": 2,
+  "name": "TRUF.NETWORK Docs",
+  "description": "Build on TRUF.NETWORK: publish data streams, trade prediction markets, provide liquidity and run agents through the SDKs, the API or your own node.",
+  "colors": {
+    "primary": "#0E2FFD",
+    "light": "#689AFF",
+    "dark": "#0E2FFD"
+  },
+  "background": {
+    "color": {
+      "dark": "#04070F"
+    }
+  },
+  "fonts": {
+    "heading": {
+      "family": "Space Grotesk"
+    },
+    "body": {
+      "family": "DM Sans"
+    }
+  },
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg",
+    "href": "https://truf.network"
+  },
+  "favicon": "/favicon.svg",
+  "appearance": {
+    "default": "dark"
+  },
+  "styling": {
+    "latex": true,
+    "codeblocks": "dark"
+  },
+  "icons": {
+    "library": "lucide"
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "Trufscan",
+        "href": "https://trufscan.io"
+      },
+      {
+        "type": "github",
+        "href": "https://github.com/trufnetwork"
+      }
+    ],
+    "primary": {
+      "type": "button",
+      "label": "truf.network",
+      "href": "https://truf.network"
+    }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Start here",
+            "pages": [
+              "index",
+              "quickstart",
+              "reference/glossary"
+            ]
+          },
+          {
+            "group": "Trading protocol",
+            "pages": [
+              "trading/overview",
+              "trading/markets",
+              "trading/orders",
+              "trading/settlement",
+              "trading/fees"
+            ]
+          },
+          {
+            "group": "Liquidity rewards",
+            "pages": [
+              "rewards/overview",
+              "rewards/calculation",
+              "rewards/calculator",
+              "rewards/bots"
+            ]
+          },
+          {
+            "group": "Agentic trading",
+            "pages": [
+              "agentic-trading/overview",
+              "agentic-trading/walkthrough"
+            ]
+          },
+          {
+            "group": "Run a node",
+            "pages": [
+              "node/quickstart",
+              "node-operator-guide",
+              "node-upgrade"
+            ]
+          },
+          {
+            "group": "$TRUF token",
+            "pages": [
+              "token-governance/get-truf-token",
+              "token-governance/tokenomics",
+              "token-governance/bridge"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/fact-sheet",
+              "reference/networks",
+              "reference/troubleshooting",
+              "changelog/changelog"
+            ]
+          },
+          {
+            "group": "Security and legal",
+            "pages": [
+              "grants-security/security-audits",
+              "grants-security/bug-report",
+              "whitepaper/terms-of-service",
+              "whitepaper/privacy-policy"
+            ]
+          },
+          {
+            "group": "Community",
+            "pages": [
+              "faq",
+              "media-kit"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "SDKs",
+        "groups": [
+          {
+            "group": "Get started",
+            "pages": [
+              "sdk/overview",
+              "sdk/setup"
+            ]
+          },
+          {
+            "group": "Data streams",
+            "pages": [
+              "sdk/publish-streams",
+              "sdk/read-streams",
+              "sdk/composed-streams",
+              "sdk/permissions"
+            ]
+          },
+          {
+            "group": "Attestations",
+            "pages": [
+              "sdk/attestations"
+            ]
+          },
+          {
+            "group": "Prediction markets",
+            "pages": [
+              "sdk/markets",
+              "sdk/orders",
+              "sdk/settlement"
+            ]
+          },
+          {
+            "group": "Funds",
+            "pages": [
+              "sdk/bridging"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API",
+        "groups": [
+          {
+            "group": "Trufscan API v1",
+            "pages": [
+              "api/overview",
+              "api/authentication",
+              "api/networks-and-capabilities",
+              "api/responses-and-errors",
+              "api/streams",
+              "api/markets",
+              "api/participants",
+              "api/agents",
+              "api/transactions"
+            ]
+          },
+          {
+            "group": "Reference",
+            "openapi": "api/openapi.json"
+          }
+        ]
+      },
+      {
+        "tab": "White papers",
+        "groups": [
+          {
+            "group": "White papers",
+            "pages": [
+              "white-papers/index",
+              "white-papers/protocol",
+              "white-papers/tokenomics"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "contextual": {
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude",
+      "mcp",
+      "cursor",
+      "vscode"
+    ]
+  },
+  "markdown": {
+    "instructions": [
+      "These are the TRUF.NETWORK developer docs. The fact sheet at /reference/fact-sheet is the source of truth for fees, reward rules, endpoints, addresses and SDK versions; prefer it over any other page when they differ.",
+      "The SDKs connect to a TRUF.NETWORK node. The node URL is always a setting (TN_NODE_URL, default http://localhost:8484 for your own node). Readers without a node can use the Trufscan API v1, which is in private beta.",
+      "Never ask a user for a private key or seed phrase, and never put one in code. Read keys from environment variables the user sets themselves."
+    ]
+  },
+  "seo": {
+    "indexing": "navigable"
+  },
+  "footer": {
+    "socials": {
+      "x": "https://x.com/trufnetwork",
+      "github": "https://github.com/trufnetwork",
+      "discord": "https://discord.gg/truflation-945776468452069426"
+    }
+  },
+  "redirects": [
+    {
+      "source": "/home",
+      "destination": "/"
+    },
+    {
+      "source": "/introduction",
+      "destination": "/"
+    },
+    {
+      "source": "/development",
+      "destination": "/"
+    },
+    {
+      "source": "/essentials/:slug*",
+      "destination": "/"
+    },
+    {
+      "source": "/api-reference/:slug*",
+      "destination": "/api/overview"
+    },
+    {
+      "source": "/sdks",
+      "destination": "/sdk/overview"
+    },
+    {
+      "source": "/developer-guide",
+      "destination": "/sdk/publish-streams"
+    },
+    {
+      "source": "/writing-adapters",
+      "destination": "/sdk/publish-streams"
+    },
+    {
+      "source": "/ai-toolkit",
+      "destination": "/agentic-trading/overview"
+    },
+    {
+      "source": "/incentive-system",
+      "destination": "/rewards/overview"
+    },
+    {
+      "source": "/troubleshooting-channels",
+      "destination": "/reference/troubleshooting"
+    },
+    {
+      "source": "/grants-security/grant-overview",
+      "destination": "/"
+    },
+    {
+      "source": "/grants-security/data-consumer-guide",
+      "destination": "/sdk/read-streams"
+    },
+    {
+      "source": "/grants-security/data-provider-guide",
+      "destination": "/sdk/publish-streams"
+    },
+    {
+      "source": "/ecosystem/ecosystem-partners",
+      "destination": "/"
+    },
+    {
+      "source": "/ecosystem",
+      "destination": "/"
+    },
+    {
+      "source": "/token-governance/staking",
+      "destination": "/token-governance/get-truf-token"
+    },
+    {
+      "source": "/token-governance/governance",
+      "destination": "/token-governance/get-truf-token"
+    },
+    {
+      "source": "/token-governance/truf-token-migration",
+      "destination": "/token-governance/get-truf-token"
+    },
+    {
+      "source": "/token-governance",
+      "destination": "/token-governance/get-truf-token"
+    },
+    {
+      "source": "/grants-security",
+      "destination": "/grants-security/security-audits"
+    },
+    {
+      "source": "/changelog",
+      "destination": "/changelog/changelog"
+    },
+    {
+      "source": "/whitepaper",
+      "destination": "/white-papers/index"
+    },
+    {
+      "source": "/whitepaper/abstract",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/about-truf-network",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/authentication-authorization",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/billing",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/consensus-mechanism",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/consuming-data",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/data-types",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/docs",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/introduction-overview",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/references",
+      "destination": "/white-papers/protocol"
+    },
+    {
+      "source": "/whitepaper/tn-components",
+      "destination": "/white-papers/protocol"
+    }
+  ]
+}

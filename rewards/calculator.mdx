@@ -1,0 +1,27 @@
+---
+title: "Calculator"
+description: "Estimate your liquidity reward on a TRUF.NETWORK market from your pairs, the book and the market's fee."
+---
+
+import { LpCalculator } from "/snippets/lp-calculator.jsx"
+
+Enter the book's best prices, your pairs, and what you know about the market. The calculator applies the rules on [Calculation](/rewards/calculation) and shows each step.
+
+<Note>
+The result is an estimate. It assumes your orders, and everyone else's, are the same in every sample you count. The real payout uses the actual book at each sampled block, and is rounded to the nearest base unit of the token, halves up. The calculator assumes a 6-decimal token such as USDC. Check real payouts with `get_distribution_details` after settlement.
+</Note>
+
+<LpCalculator />
+
+## The inputs
+
+| Input | What to enter |
+|---|---|
+| Best YES bid, lowest YES ask | The top of the YES book, including your own orders. They set the midpoint. |
+| Your pairs | Each pair is a sell on one outcome and a buy on the other at 100 minus the sell price. Enter the sell price and the size of each leg. |
+| Other providers' total score per sample | The sum of everyone else's scores. To compare with one rival who posts what you post, enter your own score. |
+| Samples you qualify in | How many sampled blocks your pairs will be on the book for. |
+| Samples anyone qualified in | $B$: the market's sampled blocks with at least one qualifying provider. |
+| Total settlement fee | 2% of the number of winning shares, in collateral units. 1,000 winning shares make a fee of 20. |
+
+The defaults reproduce [Example 1](/rewards/calculation#example-1-two-providers): the estimate is 5.625.

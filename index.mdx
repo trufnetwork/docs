@@ -1,0 +1,89 @@
+---
+title: "TRUF.NETWORK"
+sidebarTitle: "Introduction"
+description: "An open network for verifiable data streams and the prediction markets that settle on them."
+---
+
+[TRUF.NETWORK](https://truf.network) is an open-source network where data providers publish time-series data streams, and where anyone can trade prediction markets that settle on those streams. The data, the markets, the order book and the settlement all live on the same chain, so the number a market settles on is the same signed number anyone can read and check.
+
+You can explore everything on the network with [Trufscan](https://trufscan.io), and see a full trading app built on it at [Truflation Predict](https://predict.truflation.com).
+
+## Why build on it
+
+- **One source for data and settlement.** A market settles on an attested value from a stream on the network. Nobody has to trust an outside oracle to report the result.
+- **Self-custodial.** Your keys sign your orders. Funds move onto the network through a bridge and back out the same way.
+- **Paid to contribute.** Trading fees go to the liquidity providers who kept the book tight, the provider of the data the market settled on, and the validators. The exact rules are on the [fact sheet](/reference/fact-sheet).
+- **Open.** The [node](https://github.com/trufnetwork/node), the SDKs for [JavaScript](https://github.com/trufnetwork/sdk-js), [Python](https://github.com/trufnetwork/sdk-py) and [Go](https://github.com/trufnetwork/sdk-go), and the [trading agent](https://github.com/trufnetwork/trading-agent) are all public.
+
+## How it works
+
+<Steps>
+  <Step title="Data providers publish streams">
+    A stream is a named series of dated values, such as an inflation index. Providers write records to it and control who can read or compose it. Composed streams combine other streams with weights.
+  </Step>
+  <Step title="Markets ask a question about a stream">
+    A market asks whether a stream's value meets a condition at a set time. Each market has two outcomes, YES and NO. A share of the winning outcome is worth one unit of the market's collateral: 1 USDC or 1 \$TRUF.
+  </Step>
+  <Step title="Traders use an on-chain order book">
+    Shares trade between 1¢ and 99¢. You can buy, sell, or split: a split mints a YES and NO pair, keeps the YES share and offers the NO share for sale. Trading itself has no fee. Liquidity providers who keep matched orders on both sides close to the midpoint [earn most of the settlement fee](/rewards/overview).
+  </Step>
+  <Step title="Settlement uses attested data">
+    At the settle time, the market's question is answered from the stream and signed by a validator, and the market settles from that signed result. Winning shares redeem for one unit of collateral less the 2% settlement fee, which is split as the [fact sheet](/reference/fact-sheet) shows. If the question cannot be answered, the market resolves as invalid and every share pays half a unit of collateral.
+  </Step>
+</Steps>
+
+## Ways in
+
+<Columns cols={3}>
+  <Card title="SDKs" icon="code" href="/sdk/overview">
+    JavaScript, Python and Go. They talk to a TRUF.NETWORK node: run your own or use one run by someone you trust.
+  </Card>
+  <Card title="API" icon="globe" href="/api/overview">
+    The Trufscan API v1 over HTTPS, no node needed. Currently in private beta.
+  </Card>
+  <Card title="Agents" icon="bot" href="/agentic-trading/overview">
+    Let an AI agent trade for you, inside limits you set on-chain.
+  </Card>
+</Columns>
+
+## Choose your path
+
+<Columns cols={2}>
+  <Card title="Publish data" icon="upload" href="/sdk/publish-streams">
+    Create a stream, write records, and set who can read it.
+  </Card>
+  <Card title="Trade" icon="chart-candlestick" href="/trading/overview">
+    How markets, orders, settlement and fees work, then place orders with the SDK.
+  </Card>
+  <Card title="Provide liquidity" icon="droplets" href="/rewards/overview">
+    How liquidity rewards are calculated, with worked examples, a calculator and open-source bots.
+  </Card>
+  <Card title="Run an agent" icon="bot" href="/agentic-trading/walkthrough">
+    Set up the trading agent, give it rules, and watch what it does.
+  </Card>
+  <Card title="Run a node" icon="server" href="/node-operator-guide">
+    Run your own node to use the SDKs without depending on anyone else.
+  </Card>
+  <Card title="Try it on testnet" icon="flask-conical" href="/quickstart">
+    Get free test tokens and make your first read, stream and order.
+  </Card>
+</Columns>
+
+## What's in these docs
+
+| Section | What you'll find |
+|---|---|
+| [Start here](/quickstart) | Testnet quickstart and a [glossary](/reference/glossary) of terms. |
+| [Trading protocol](/trading/overview) | Markets, the order book, settlement and fees, with the rules taken from the node's code. |
+| [Liquidity rewards](/rewards/overview) | The reward formula step by step, worked examples, a calculator and bots. |
+| [Agentic trading](/agentic-trading/overview) | What the trading agent does and a full walkthrough. |
+| [Run a node](/node-operator-guide) | Install, operate and upgrade a node. |
+| [\$TRUF token](/token-governance/get-truf-token) | Where to get \$TRUF, tokenomics, staking, governance and the bridge. |
+| [SDKs](/sdk/overview) | Copy-and-paste examples in JavaScript, Python and Go for every major function. |
+| [API](/api/overview) | Guides and the full reference for the Trufscan API v1. |
+| [White papers](/white-papers/index) | The protocol and tokenomics white papers, as web pages and PDFs. |
+| [Reference](/reference/fact-sheet) | Fact sheet, networks and addresses, troubleshooting and the changelog. |
+
+<Note>
+  Working with an AI agent? Use the **For Agents** button on any page to give your agent a prompt that lets it read these docs.
+</Note>

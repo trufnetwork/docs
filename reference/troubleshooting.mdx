@@ -1,0 +1,97 @@
+---
+title: "Troubleshooting"
+description: "The errors you are most likely to see with the SDKs and the Trufscan API, with their causes, fixes and the page that covers each one."
+---
+
+Find the message you see in the table for its area. Each row gives the cause, the fix and the page that explains the feature. Where a page gives no exact message, the row says so.
+
+## Connecting to a node
+
+| Message | Cause | Fix | Read more |
+| --- | --- | --- | --- |
+| `connect ECONNREFUSED`, `connection refused`, or `failed to retrieve the node's health ... connection refused` | Nothing is listening at `TN_NODE_URL`. | Start your node and check the URL. Your own node answers at `http://localhost:8484` by default. | [Node quickstart](/node/quickstart) |
+| `KeyError: 'TN_PRIVATE_KEY'`, or an empty key in JavaScript or Go | The variable is not set in this shell. | Export it in the shell you run your program from. | [Set up the SDK](/sdk/setup) |
+| `KeyError: 'READER_ADDRESS'` | The variable is not set. | Export it in the shell you run your program from. | [Permissions](/sdk/permissions) |
+| `Chain ID mismatch` (JavaScript) | The chain ID you passed does not match the node. | Get the chain ID from the node with `getDefaultChainId(endpoint)`, as the example does. | [Set up the SDK](/sdk/setup) |
+
+## SDK reads
+
+| Message | Cause | Fix | Read more |
+| --- | --- | --- | --- |
+| `Stream not found: data_provider=... stream_id=...` | The data provider and stream ID do not match a deployed stream. A mistyped ID and a wrong provider both give this error. In Python, leaving out `data_provider` also gives it. | Check both values. Always pass the provider in Python. | [Read stream data](/sdk/read-streams) |
+| `Chain ID mismatch: tn-v2.1 !== ` (JavaScript) | You passed an empty or wrong `chainId` to a node that expects a specific one. | Use `await NodeTNClient.getDefaultChainId(endpoint)`. | [Read stream data](/sdk/read-streams) |
+| `Invalid time range: from time cannot be greater than to time` (JavaScript) | `from` is after `to`. | Swap them. Python and Go return an empty list instead of an error. | [Read stream data](/sdk/read-streams) |
+| Empty result with no error | The stream has no records in that range, or the range is before its first record. | Widen the range, or read the first record to see where the stream starts. | [Read stream data](/sdk/read-streams) |
+| `Invalid Ethereum address` (JavaScript) | The data provider is not a 42-character hex address. | Pass the full `0x` address. | [Read stream data](/sdk/read-streams) |
+| Empty result from a composed stream | The taxonomy start date is after the time you read, or the child streams have no records yet. | Use an earlier start date, and insert data into the child streams first. | [Composed streams](/sdk/composed-streams) |
+
+## SDK writes and fees
+
+| Message | Cause | Fix | Read more |
+| --- | --- | --- | --- |
+| `Insufficient balance` on a write | The wallet holds too little of the fee token. | Fund the wallet, then check it again. | [Set up the SDK](/sdk/setup#fund-the-wallet) |
+| `Insufficient balance for stream creation. Required: 100 TRUF per stream` | The wallet holds too little of the fee token. | Fund the wallet. | [Publish stream data](/sdk/publish-streams) |
+| `Insufficient balance for stream creation` (composed streams and the quickstart) | The wallet cannot pay for the streams. On testnet, it holds too little TT. | Deposit more. See [Bridge tokens](/sdk/bridging). | [Composed streams](/sdk/composed-streams), [Quickstart](/quickstart) |
+| `Transaction failed: status 200 : log message ERROR: ...` (JavaScript) | The node ran the transaction and rejected it. | Read the text after `ERROR:`. It says why, so fix that cause. | [Publish stream data](/sdk/publish-streams) |
+| `Stream does not exist` | The stream ID was never created or was deleted, or you are on the other network. | Create the stream first, and wait for the transaction. | [Publish stream data](/sdk/publish-streams) |
+| `Stream not found` on insert (Go) | The create transaction failed, and the code did not check it. | Check `resp.Result.Code` after `WaitForTx`. | [Publish stream data](/sdk/publish-streams) |
+| A permission error. The page gives no exact message. | You are not the owner of the stream. | Use the owner's key. | [Permissions](/sdk/permissions) |
+| A child stream is refused. The page gives no exact message. | You do not own the child stream, and it does not allow composition. | Ask the owner to allow composition. | [Permissions](/sdk/permissions) |
+
+## Markets and orders
+
+| Message | Cause | Fix | Read more |
+| --- | --- | --- | --- |
+| `Insufficient TRUF balance for market creation fee` | The wallet cannot pay the market creation fee. | Fund the wallet on the fee bridge. On testnet, that is `hoodi_tt`. | [Markets](/sdk/markets) |
+| `Stream not found` when you create a market | The stream does not exist on the network you are connected to. | Use a stream from that network. | [Markets](/sdk/markets) |
+| `Market already exists` | The same question was created before. | Find the existing market with the list call. | [Markets](/sdk/markets) |
+| A settle time error. The page gives no exact message. | The settle time is not in the future. | Pick a later time. | [Markets](/sdk/markets) |
+| `Insufficient balance. Required: ... base units` on an order | The wallet has too little collateral for the order. | Deposit more. See [Bridge tokens](/sdk/bridging). On testnet, the quickstart mints and deposits TT2. | [Orders](/sdk/orders), [Quickstart](/quickstart) |
+| A price or amount error. The page gives no exact message. | The price is outside 1 to 99 cents, or the amount is above the limit in the fact sheet. | Stay inside the limits. | [Orders](/sdk/orders) |
+| An error that trading has ended. The page gives no exact message. | The market's settle time has passed. Orders stop at the settle time. | Do not place orders after the settle time. | [Orders](/sdk/orders) |
+| An error on a sell. The page gives no exact message. | You do not hold enough shares. | Check your positions before you sell. | [Orders](/sdk/orders) |
+| `transaction failed` (Go) | The node ran the transaction and refused it. | Read `resp.Result.Log`. | [Orders](/sdk/orders) |
+| `Settlement time not yet reached` | The market's settle time is still in the future. | Wait until the settle time passes. | [Settlement](/sdk/settlement) |
+| An error that no attestation exists. The page gives no exact message. | No signed attestation was taken at or after the settle time. | Wait for the network's settlement, or request an attestation. | [Settlement](/sdk/settlement) |
+| The market is already settled. The page gives no exact message. | Someone settled it first. | Read its result instead. | [Settlement](/sdk/settlement) |
+
+## Attestations
+
+| Message | Cause | Fix | Read more |
+| --- | --- | --- | --- |
+| `Insufficient balance for attestation. Required: 40 TRUF` | The wallet cannot pay the attestation fee. | Fund the wallet. | [Attestations](/sdk/attestations) |
+| `Attestation fee (40 TRUF) exceeds caller max_fee limit` | `maxFee` is below the fee. | Raise `maxFee`. | [Attestations](/sdk/attestations) |
+| The request is refused for its arguments. The page gives no exact message. | The action is not allowed, it returns many rows, or its first two arguments do not start with the provider and stream ID. | Use an allowed single-row action, and match the first two arguments to the provider and stream ID. | [Attestations](/sdk/attestations) |
+| The signed payload is not found. The page gives no exact message. | The node has not signed yet. | Wait a few seconds, and ask again. | [Attestations](/sdk/attestations) |
+| `type error: action "list_attestations" expected argument 2 to be of type text` (Python and Go) | `list_attestations` in these SDK versions does not match the node. | Keep the request ID from your request. JavaScript's `listAttestations` works. | [Attestations](/sdk/attestations) |
+
+## Bridging
+
+| Message | Cause | Fix | Read more |
+| --- | --- | --- | --- |
+| `Insufficient balance` on withdraw | The wallet has less than the amount on that bridge. | Check the balance first. | [Bridge tokens](/sdk/bridging) |
+| An empty proof list. The page gives no exact message. | The withdrawal has not finalized, or it was already claimed. | Wait and ask again, or check `history`. | [Bridge tokens](/sdk/bridging) |
+| `insufficient funds for gas` on Ethereum | The wallet has no ETH on that chain. | Get gas on Hoodi from a faucet. | [Bridge tokens](/sdk/bridging) |
+| A deposit that does not show up. The page gives no exact message. | The Ethereum transaction has not confirmed yet, or it went to a different address. | Wait for it to confirm, then check the balance. | [Bridge tokens](/sdk/bridging) |
+| A wrong bridge name. The page gives no exact message. | You used a network name instead of a bridge name. | Use the bridge names in the [networks and addresses](/reference/networks) reference. | [Bridge tokens](/sdk/bridging) |
+
+## API
+
+These errors share one body: `"ok": false`, and an `error` object with a `code`, a `message` and, sometimes, `details`. Branch on the `code`, not the message.
+
+| Message | Cause | Fix | Read more |
+| --- | --- | --- | --- |
+| `"code": "invalid_argument"` (HTTP 400) | A parameter or request body is invalid. `details.field` names the field. An unknown network also returns this, with `details.field` set to `network`. | Fix the field the error names. | [Responses and errors](/api/responses-and-errors#errors) |
+| `"code": "unauthenticated"` (HTTP 401) | The key is missing or rejected. Every route except `health` and `capabilities` needs a key. | Send your key as a bearer token. | [Authentication](/api/authentication) |
+| `"code": "permission_denied"` (HTTP 403) | The key is valid, but it may not do this. `details.lever` names the limit. | Check the lever. For example, `network`, `namespace` or `sort`. | [Limits](/api/responses-and-errors#limits) |
+| `"code": "not_found"` (HTTP 404) | The resource does not exist. | Check the identifier you sent. | [Responses and errors](/api/responses-and-errors#errors) |
+| `404 page not found` as plain text, with no JSON body | The path matches no route. A path with no network segment does this. | Put `mainnet` or `testnet` first in the path. | [Networks and capabilities](/api/networks-and-capabilities) |
+| `"code": "namespace_unavailable"` (HTTP 409) | The network does not offer this namespace. | Check `/{network}/v1/capabilities` before you call the namespace. | [Networks and capabilities](/api/networks-and-capabilities) |
+| `"code": "failed_precondition"` (HTTP 412) | The `data_version` you pinned is not current. | Use the current data version. | [Data versions](/api/responses-and-errors#data-versions) |
+| `"code": "resource_exhausted"` (HTTP 429) | You went over a limit on your key. `details.lever` names it: `rate`, `concurrency`, `page_size`, `scan_depth` or `history_window`. | Slow down, or stay inside the named limit. Do not retry without changing something. | [Limits](/api/responses-and-errors#limits) |
+| `"code": "internal"` (HTTP 500) | The server failed. The message carries no internal detail. | The page gives no further fix. If it keeps happening, ask for help below. | [Responses and errors](/api/responses-and-errors#errors) |
+| `"code": "unavailable"` (HTTP 503) | The answer is not ready, or a node cannot be reached. | Retry after a short wait. | [Responses and errors](/api/responses-and-errors#errors) |
+
+## Where to get help
+
+If your error is not on this page, ask on [Discord](https://discord.gg/truflation-945776468452069426) or in the [GitHub discussions](https://github.com/orgs/trufnetwork/discussions). Include the message you see, the SDK or API call you made, and the network you were on.

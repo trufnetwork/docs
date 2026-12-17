@@ -1,9 +1,27 @@
 ---
 title: Tokenomics
-description: Detailed overview of the TRUF token distribution, allocation, and vesting schedules.
+description: How the TRUF token pays for network activity and serves as market collateral, with links to the tokenomics white paper.
 ---
 
-The TRUF token serves as the economic layer for TRUF.NETWORK's products and ecosystem, including the TRUF.NETWORK (TN). At launch, the total supply of TRUF tokens is capped at one billion (1,000,000,000), allocated as follows:
+<Note>
+Version 1.1, December 2026. [Read the web version](/white-papers/tokenomics) or [download the PDF](/pdfs/TN-Whitepaper.pdf).
+</Note>
+
+\$TRUF is the native token of [TRUF.NETWORK](https://truf.network). Mainnet network fees are paid in \$TRUF. Each fee is a flat amount per action and goes to the leader of the block that includes the transaction:
+
+| Action | Fee |
+| --- | --- |
+| Create a stream | 100 \$TRUF per stream |
+| Insert records | 1 \$TRUF per transaction, with at most 10 records |
+| Insert a taxonomy | 10 \$TRUF per child stream |
+| Request an attestation | 40 \$TRUF per request |
+| Create a market | 2 \$TRUF per market |
+
+There is no protocol vault that holds these fees. The [fact sheet](/reference/fact-sheet#network-fees) lists each fee with its source in the code.
+
+Markets on mainnet take either USDC or \$TRUF as collateral. Each market uses one, set when it is created.
+
+TRUF.NETWORK does not mint new tokens as part of protocol operation. Section 11 of the [tokenomics white paper](/white-papers/tokenomics) discusses supply and how value accrues to the token.
 
 ## Token Allocation
 
@@ -21,5 +39,3 @@ The TRUF token serves as the economic layer for TRUF.NETWORK's products and ecos
 The total token vesting period spans 60 months (5 years), ensuring the protocol's long-term sustainability. At launch, 9.4% (94,000,000) of the total supply is in circulation.
 
 ![TRUF Vesting Schedule](/images/vesting-schedule.jpg)
-
-To promote data decentralization, TRUF's ecosystem pools are managed and led by governance token holders. This empowerment allows token holders to oversee ecosystem pools, guiding resource allocation and strategic direction based on community consensus, thereby enhancing transparency, fairness, and resilience within the ecosystem.

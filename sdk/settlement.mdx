@@ -1,0 +1,380 @@
+---
+title: "Settlement"
+description: "Check how a market ended, learn who is paid, and settle a market by hand with the JavaScript, Python or Go SDK."
+---
+
+After a market's settle time, a signed attestation of its stream decides the result. The network settles markets for you, so you rarely need to do anything. This page shows how to check a result and how to settle by hand. For the rules, see [trading settlement](/trading/settlement) and the [fact sheet](/reference/fact-sheet#markets).
+
+## Before you start
+
+Finish [set up the SDK](/sdk/setup) for your language. Reads need no funds.
+
+## Check the result
+
+The program prints the latest settled markets with their results, then an open market that has not settled.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+
+// Reads need no funds. A throwaway key satisfies the client and is never saved.
+const wallet = Wallet.createRandom();
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+const orderbook = client.loadOrderbookAction();
+
+// Settled markets, newest first
+const settled = await orderbook.listMarkets({ settledFilter: true, limit: 3 });
+for (const m of settled) {
+  const info = await orderbook.getMarketInfo(m.id);
+  // winningOutcome is true for YES, false for NO, and null when refunded
+  const result =
+    info.winningOutcome === null ? "refunded" : info.winningOutcome ? "YES" : "NO";
+  console.log(`market ${info.id}: ${result}, settled at ${info.settledAt}`);
+}
+
+// Markets still open
+const open = await orderbook.listMarkets({ settledFilter: false, limit: 1 });
+const pending = await orderbook.getMarketInfo(open[0].id);
+console.log(`market ${pending.id}: settled=${pending.settled}, settles at ${pending.settleTime}`);
+```
+
+```python Python
+import os
+import secrets
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+
+# Reads need no funds. A throwaway key satisfies the client and is never saved.
+client = TNClient(endpoint, secrets.token_hex(32))
+
+# Settled markets, newest first
+for m in client.list_markets(settled_filter=True, limit=3):
+    info = client.get_market_info(m["id"])
+    # winning_outcome is True for YES, False for NO, and None when refunded
+    outcome = info["winning_outcome"]
+    result = "refunded" if outcome is None else "YES" if outcome else "NO"
+    print(f"market {info['id']}: {result}, settled at {info['settled_at']}")
+
+# Markets still open
+pending = client.get_market_info(client.list_markets(settled_filter=False, limit=1)[0]["id"])
+print(f"market {pending['id']}: settled={pending['settled']}, settles at {pending['settle_time']}")
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+)
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+
+	// Reads need no funds. A throwaway key satisfies the client and is never saved.
+	key, _, err := crypto.GenerateSecp256k1Key(nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key.(*crypto.Secp256k1PrivateKey)}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	orderbook, err := client.LoadOrderBook()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Settled markets, newest first
+	yes, limit := true, 3
+	settled, err := orderbook.ListMarkets(ctx, types.ListMarketsInput{SettledFilter: &yes, Limit: &limit})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, m := range settled {
+		info, err := orderbook.GetMarketInfo(ctx, types.GetMarketInfoInput{QueryID: m.ID})
+		if err != nil {
+			log.Fatal(err)
+		}
+		// WinningOutcome is true for YES, false for NO, and nil when refunded
+		result := "refunded"
+		if !info.Refunded() {
+			result = "NO"
+			if *info.WinningOutcome {
+				result = "YES"
+			}
+		}
+		fmt.Printf("market %d: %s, settled at %d\n", info.ID, result, *info.SettledAt)
+	}
+
+	// Markets still open
+	no, one := false, 1
+	open, err := orderbook.ListMarkets(ctx, types.ListMarketsInput{SettledFilter: &no, Limit: &one})
+	if err != nil {
+		log.Fatal(err)
+	}
+	pending, err := orderbook.GetMarketInfo(ctx, types.GetMarketInfoInput{QueryID: open[0].ID})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("market %d: settled=%v, settles at %d\n", pending.ID, pending.Settled, pending.SettleTime)
+}
+```
+
+</CodeGroup>
+
+Save the program as `~/tn-js/settle-status.js`, `~/tn-py/settle-status.py` or `~/tn-go/settle-status.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node settle-status.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python settle-status.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run settle-status.go
+```
+
+</CodeGroup>
+
+### What you get back
+
+This is a real testnet run. All three languages print the same, apart from how each writes a boolean:
+
+<CodeGroup>
+
+```text JavaScript
+market 108600: YES, settled at 1797488700
+market 108581: NO, settled at 1797456604
+market 108580: NO, settled at 1797456603
+market 108599: settled=false, settles at 1797576514
+```
+
+```text Python
+market 108600: YES, settled at 1797488700
+market 108581: NO, settled at 1797456604
+market 108580: NO, settled at 1797456603
+market 108599: settled=False, settles at 1797576514
+```
+
+```text Go
+market 108600: YES, settled at 1797488700
+market 108581: NO, settled at 1797456604
+market 108580: NO, settled at 1797456603
+market 108599: settled=false, settles at 1797576514
+```
+
+</CodeGroup>
+
+| Field | JavaScript | Python | Go | Meaning |
+| --- | --- | --- | --- | --- |
+| Settled | `settled` | `settled` | `Settled` | Whether the market has ended. |
+| Winner | `winningOutcome` | `winning_outcome` | `WinningOutcome` | YES won, NO won, or none. |
+| Settled at | `settledAt` | `settled_at` | `SettledAt` | When it settled, in Unix seconds. |
+| Settle time | `settleTime` | `settle_time` | `SettleTime` | When it could settle. |
+
+A winner of none on a settled market means the market was refunded. A market on an outcome action ends invalid, and is refunded, when no record arrives in time. Then every share, YES or NO, is paid the amount in the [fact sheet](/reference/fact-sheet#markets), open buy orders get their collateral back, and no fee is taken. Go has `info.Refunded()` for this check.
+
+## Getting paid
+
+There is nothing to claim. The market pays winners in the same transaction that settles it, straight into their balance on the network. Check it with a [balance read](/sdk/bridging). To move it to Ethereum, [withdraw](/sdk/bridging#withdraw-to-ethereum).
+
+## Settle by hand
+
+This is optional. The network attests and settles every market for you, so you do not need to do anything. The call is open to anyone, and it works once the network's own attestation of the market exists. Until then the node answers that the attestation is not found or not signed yet. The call needs a funded wallet for the transaction.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+const wallet = new Wallet(process.env.TN_PRIVATE_KEY);
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+const orderbook = client.loadOrderbookAction();
+const marketId = Number(process.env.MARKET_ID);
+
+// Anyone can settle a market once its settle time has passed and a signed
+// attestation taken after that time exists.
+const tx = await orderbook.settleMarket(marketId);
+await client.waitForTx(tx.data.tx_hash);
+console.log("market", marketId, "settled");
+```
+
+```python Python
+import os
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
+
+market_id = int(os.environ["MARKET_ID"])
+
+# Anyone can settle a market once its settle time has passed and a signed
+# attestation taken after that time exists.
+client.settle_market(market_id)
+print("market", market_id, "settled")
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+)
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+	key, err := crypto.Secp256k1PrivateKeyFromHex(os.Getenv("TN_PRIVATE_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	orderbook, err := client.LoadOrderBook()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	marketID, err := strconv.Atoi(os.Getenv("MARKET_ID"))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Anyone can settle a market once its settle time has passed and a signed
+	// attestation taken after that time exists.
+	tx, err := orderbook.SettleMarket(ctx, types.SettleMarketInput{QueryID: marketID})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if resp, err := client.WaitForTx(ctx, tx, time.Second); err != nil {
+		log.Fatal(err)
+	} else if resp.Result.Code != 0 {
+		log.Fatalf("transaction failed: %s", resp.Result.Log)
+	}
+	fmt.Println("market", marketID, "settled")
+}
+```
+
+</CodeGroup>
+
+Save the program as `~/tn-js/settle-now.js`, `~/tn-py/settle-now.py` or `~/tn-go/settle-now.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && export MARKET_ID=<market id> && cd ~/tn-js && node settle-now.js
+```
+
+```bash Python
+. ~/tn-env.sh && export MARKET_ID=<market id> && cd ~/tn-py && .venv/bin/python settle-now.py
+```
+
+```bash Go
+. ~/tn-env.sh && export MARKET_ID=<market id> && cd ~/tn-go && go run settle-now.go
+```
+
+</CodeGroup>
+
+On success the program prints `market <id> settled`. This is the real output on testnet, one market for each language, each run after the market's settle time and after the network's attestation existed:
+
+<CodeGroup>
+
+```text JavaScript
+market 108601 settled
+```
+
+```text Python
+market 108602 settled
+```
+
+```text Go
+market 108603 settled
+```
+
+</CodeGroup>
+
+Before that, the call is refused:
+
+<CodeGroup>
+
+```text JavaScript
+Error: Transaction failed: status 200 : log message ERROR: Settlement time not yet reached. settle_time: 1797714900, current time: 1797483726
+```
+
+```text Python
+RuntimeError: transaction failed: ERROR: Settlement time not yet reached. settle_time: 1797714900, current time: 1797483728
+```
+
+```text Go
+transaction failed: ERROR: Settlement time not yet reached. settle_time: 1797714900, current time: 1797483731
+```
+
+</CodeGroup>
+
+## Common errors
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `Settlement time not yet reached` | The market's settle time is still in the future. | Wait. |
+| `Attestation not found for market hash` or `Attestation not yet signed by validator` | The network has not yet attested the market after its settle time. On testnet this took 7 to 30 minutes in testing. | The network attests and settles the market. Wait. |
+| The market is already settled | Someone settled it first. | Read its result with the first program. |
+
+## Next
+
+- [Attestations](/sdk/attestations) gets a signed value for any stream, to use in a contract on another chain.
+- [Orders](/sdk/orders) covers trading before settlement.
+- [Bridge tokens](/sdk/bridging) moves your winnings to Ethereum.

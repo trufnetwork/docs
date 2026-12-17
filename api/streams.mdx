@@ -1,0 +1,361 @@
+---
+title: "Streams"
+description: "Read the records, index and taxonomy of a TRUF.NETWORK data stream."
+---
+
+A stream is a time series published on TRUF.NETWORK. The `streams` namespace reads one stream at a time. You name it by its data provider and its stream ID, and there is no route that lists streams yet. To find a stream, browse the [TRUF.NETWORK explorer](https://truf.network/explorer/0x4710a8d8f0d845da110086812a32de6d90d7ff5c/stai0000000000000000000000000000).
+
+The examples use one public stream: provider `0x4710a8d8f0d845da110086812a32de6d90d7ff5c` and stream ID `stai0000000000000000000000000000`. All routes need a key that permits `streams`.
+
+## Address a stream
+
+The path is `/{network}/v1/streams/{provider}/{id}`.
+
+- `provider` is the data provider's wallet address. The `0x` prefix is optional.
+- `id` is the plain stream ID, such as `stai0000000000000000000000000000`. The hex form of those bytes also works.
+
+Output always uses lowercase hex with no prefix for the provider. `stream_id` in a response is the hex form of the ID.
+
+## Routes
+
+| Route | Returns |
+|-------|---------|
+| [Stream](/api-reference/streams/stream) | The stream's type and owner |
+| [Stream records](/api-reference/streams/stream-records) | Values over a time range |
+| [Stream index](/api-reference/streams/stream-index) | The stream rebased to an index |
+| [Stream index change](/api-reference/streams/stream-index-change) | The index change over an interval |
+| [First stream record](/api-reference/streams/first-stream-record) | The earliest value |
+| [Stream taxonomy](/api-reference/streams/stream-taxonomy) | The streams a composed stream is built from |
+| [Stream access](/api-reference/streams/stream-access) | Who may read or compose the stream |
+
+## Read records
+
+`records` returns `event_time` and `value` pairs, oldest first. Set the range with `from` and `to`. If you send neither, you get the latest value.
+
+To run the examples, first follow [Set up your machine](/api/overview#set-up-your-machine).
+
+<CodeGroup>
+
+```bash cURL
+FROM=$(date -d '7 days ago' +%s)
+
+curl -s "https://api.trufscan.io/mainnet/v1/streams/0x4710a8d8f0d845da110086812a32de6d90d7ff5c/stai0000000000000000000000000000/records?from=$FROM&limit=100" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+```javascript JavaScript
+const BASE = "https://api.trufscan.io/mainnet/v1";
+const key = process.env.TRUFSCAN_API_KEY;
+
+async function get(path, params = {}) {
+  const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  const body = await res.json();
+  if (!body.ok) {
+    throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+  }
+  return body;
+}
+
+const stream = "0x4710a8d8f0d845da110086812a32de6d90d7ff5c/stai0000000000000000000000000000";
+const from = Math.floor(Date.now() / 1000) - 7 * 24 * 3600;
+
+const body = await get(`/streams/${stream}/records`, { from: String(from), limit: "100" });
+for (const point of body.data) {
+  console.log(new Date(point.event_time * 1000).toISOString(), point.value);
+}
+```
+
+```python Python
+import json
+import os
+import time
+from datetime import datetime, timezone
+
+import requests
+
+BASE = "https://api.trufscan.io/mainnet/v1"
+KEY = os.environ["TRUFSCAN_API_KEY"]
+
+
+def get(path, **params):
+    res = requests.get(
+        BASE + path,
+        params=params,
+        headers={"Authorization": f"Bearer {KEY}"},
+        timeout=30,
+    )
+    body = res.json()
+    if not body["ok"]:
+        err = body["error"]
+        raise SystemExit(f"{res.status_code} {err['code']}: {err['message']}")
+    return body
+
+stream = "0x4710a8d8f0d845da110086812a32de6d90d7ff5c/stai0000000000000000000000000000"
+start = int(time.time()) - 7 * 24 * 3600
+
+body = get(f"/streams/{stream}/records", **{"from": start, "limit": 100})
+for point in body["data"]:
+    when = datetime.fromtimestamp(point["event_time"], tz=timezone.utc).isoformat()
+    print(when, point["value"])
+```
+
+```go Go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"time"
+)
+
+const base = "https://api.trufscan.io/mainnet/v1"
+
+func get(path string, params url.Values) map[string]any {
+	req, err := http.NewRequest("GET", base+path+"?"+params.Encode(), nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("TRUFSCAN_API_KEY"))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	var body map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		log.Fatal(err)
+	}
+	if body["ok"] != true {
+		e := body["error"].(map[string]any)
+		log.Fatalf("%d %v: %v", res.StatusCode, e["code"], e["message"])
+	}
+	return body
+}
+
+func printJSON(v any) {
+	out, _ := json.MarshalIndent(v, "", "  ")
+	fmt.Println(string(out))
+}
+
+func main() {
+	stream := "0x4710a8d8f0d845da110086812a32de6d90d7ff5c/stai0000000000000000000000000000"
+	from := time.Now().Add(-7 * 24 * time.Hour).Unix()
+
+	body := get("/streams/"+stream+"/records", url.Values{
+		"from":  {strconv.FormatInt(from, 10)},
+		"limit": {"100"},
+	})
+	for _, p := range body["data"].([]any) {
+		point := p.(map[string]any)
+		when := time.Unix(int64(point["event_time"].(float64)), 0).UTC().Format(time.RFC3339)
+		fmt.Println(when, point["value"])
+	}
+}
+```
+
+```javascript SDK
+import { V1Client } from "@trufnetwork/sdk-js/v1";
+
+const client = new V1Client({
+  baseUrl: "https://api.trufscan.io",
+  network: "mainnet",
+  token: process.env.TRUFSCAN_API_KEY,
+});
+
+const from = Math.floor(Date.now() / 1000) - 7 * 24 * 3600;
+const body = await client.streams.records(
+  {
+    provider: "0x4710a8d8f0d845da110086812a32de6d90d7ff5c",
+    id: "stai0000000000000000000000000000",
+  },
+  { query: { from: String(from), limit: "100" } },
+);
+for (const point of body.data) {
+  console.log(new Date(point.event_time * 1000).toISOString(), point.value);
+}
+```
+
+</CodeGroup>
+
+The response has this shape:
+
+```json
+{
+  "ok": true,
+  "data": [
+    { "event_time": 1797000000, "value": "101.250000000000000000" },
+    { "event_time": 1797086400, "value": "101.500000000000000000" }
+  ],
+  "meta_data": {
+    "cursor": null,
+    "data_version": "v1.mainnet.records.3388177.9f86d081884c7d65",
+    "parts": {
+      "self": { "source": "live", "at": 3388177, "unit": "height" }
+    }
+  }
+}
+```
+
+The values and hash above are an abridged sample.
+
+Things to know:
+
+- `value` is a decimal string. Do not convert it to a float if you need exact values.
+- `limit` caps the number of points. A series longer than your page size is `429`, not a partial answer, so narrow the range.
+- `frozen_at` reads the stream as it was at a block height. It is a block height, not a time.
+- Streams do not use `cursor`. A `cursor` or `offset` parameter is `400`.
+
+## Read an index
+
+`index` returns the stream as an index series, measured against a base point. Pass `base_time` to choose the base. Without it, the node uses its default base.
+
+<CodeGroup>
+
+```bash cURL
+BASE_TIME=$(date -d '30 days ago' +%s)
+
+curl -s "https://api.trufscan.io/mainnet/v1/streams/0x4710a8d8f0d845da110086812a32de6d90d7ff5c/stai0000000000000000000000000000/index?base_time=$BASE_TIME&limit=100" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+```javascript JavaScript
+const BASE = "https://api.trufscan.io/mainnet/v1";
+const key = process.env.TRUFSCAN_API_KEY;
+
+async function get(path, params = {}) {
+  const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  const body = await res.json();
+  if (!body.ok) {
+    throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+  }
+  return body;
+}
+
+const stream = "0x4710a8d8f0d845da110086812a32de6d90d7ff5c/stai0000000000000000000000000000";
+const baseTime = Math.floor(Date.now() / 1000) - 30 * 24 * 3600;
+
+const body = await get(`/streams/${stream}/index`, {
+  base_time: String(baseTime),
+  limit: "100",
+});
+for (const point of body.data) {
+  console.log(new Date(point.event_time * 1000).toISOString(), point.value);
+}
+```
+
+```python Python
+import json
+import os
+import time
+from datetime import datetime, timezone
+
+import requests
+
+BASE = "https://api.trufscan.io/mainnet/v1"
+KEY = os.environ["TRUFSCAN_API_KEY"]
+
+
+def get(path, **params):
+    res = requests.get(
+        BASE + path,
+        params=params,
+        headers={"Authorization": f"Bearer {KEY}"},
+        timeout=30,
+    )
+    body = res.json()
+    if not body["ok"]:
+        err = body["error"]
+        raise SystemExit(f"{res.status_code} {err['code']}: {err['message']}")
+    return body
+
+stream = "0x4710a8d8f0d845da110086812a32de6d90d7ff5c/stai0000000000000000000000000000"
+base_time = int(time.time()) - 30 * 24 * 3600
+
+body = get(f"/streams/{stream}/index", base_time=base_time, limit=100)
+for point in body["data"]:
+    when = datetime.fromtimestamp(point["event_time"], tz=timezone.utc).isoformat()
+    print(when, point["value"])
+```
+
+```go Go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"time"
+)
+
+const base = "https://api.trufscan.io/mainnet/v1"
+
+func get(path string, params url.Values) map[string]any {
+	req, err := http.NewRequest("GET", base+path+"?"+params.Encode(), nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("TRUFSCAN_API_KEY"))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	var body map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		log.Fatal(err)
+	}
+	if body["ok"] != true {
+		e := body["error"].(map[string]any)
+		log.Fatalf("%d %v: %v", res.StatusCode, e["code"], e["message"])
+	}
+	return body
+}
+
+func printJSON(v any) {
+	out, _ := json.MarshalIndent(v, "", "  ")
+	fmt.Println(string(out))
+}
+
+func main() {
+	stream := "0x4710a8d8f0d845da110086812a32de6d90d7ff5c/stai0000000000000000000000000000"
+	baseTime := time.Now().Add(-30 * 24 * time.Hour).Unix()
+
+	body := get("/streams/"+stream+"/index", url.Values{
+		"base_time": {strconv.FormatInt(baseTime, 10)},
+		"limit":     {"100"},
+	})
+	for _, p := range body["data"].([]any) {
+		point := p.(map[string]any)
+		when := time.Unix(int64(point["event_time"].(float64)), 0).UTC().Format(time.RFC3339)
+		fmt.Println(when, point["value"])
+	}
+}
+```
+
+</CodeGroup>
+
+`index-change` needs `time_interval`, a whole number of seconds. It returns the index change over that interval.
+
+## Errors specific to streams
+
+- `records`, `index`, `index-change` and `first-record` return `404` with the code `not_found` when the stream does not exist or cannot be read. The two cases look the same.
+- A stream with no type is `404` on the entity, taxonomy and access routes.
+- A value of `from` older than your key's history window is `429` with `details.lever` set to `history_window`.
+- `503` means the node did not answer in time. Retry after a short wait.
+
+For the common errors, see [Responses and errors](/api/responses-and-errors).

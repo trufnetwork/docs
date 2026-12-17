@@ -1,0 +1,294 @@
+---
+title: "Agents"
+description: "Read agent rules, agent wallets, allowed actions and audit events."
+---
+
+An agent wallet lets an owner fund a wallet that an agent can use, within limits. A rule sets those limits: the fee, and the list of actions the agent may run. The `agents` namespace reads rules and wallets. For the trading model behind it, see [Agentic trading](/agentic-trading/overview).
+
+Every route needs a key that permits `agents`. Hex fields in responses are lowercase with no `0x` prefix. Inputs that name an address or a rule accept an optional `0x`. Responses are never cached.
+
+## Routes
+
+| Route | Returns |
+|-------|---------|
+| [Agent wallets](/api-reference/agents/agent-wallets) | A list of wallets or rules, by `owner`, `rule` or `restricted` |
+| [Agent wallet](/api-reference/agents/agent-wallet) | One wallet and its two component keys |
+| [Agent rule](/api-reference/agents/agent-rule) | One rule: fee mode, fee and creation height |
+| [Agent rule allowed actions](/api-reference/agents/agent-rule-allowed-actions) | The actions a rule allows |
+| [Agent rule events](/api-reference/agents/agent-rule-events) | The rule's audit log, oldest first |
+
+## List wallets
+
+`GET /{network}/v1/agents/wallets` needs exactly one filter:
+
+| Filter | Returns |
+|--------|---------|
+| `owner` | The wallets that owner funded |
+| `rule` | The wallets installed under one rule |
+| `restricted` | The rules that a restricted agent created |
+
+None, or more than one, is `400`. Every item has the same fields. A field a view does not return is `null`. A `restricted` listing returns rules, so `maa_address` and `unrestricted_addr` are `null` there.
+
+An owner or rule that matches nothing returns `200` with an empty array.
+
+To run the examples, first follow [Set up your machine](/api/overview#set-up-your-machine).
+
+<CodeGroup>
+
+```bash cURL
+OWNER=0x1111111111111111111111111111111111111111 # replace with the owner's wallet address
+
+curl -s "https://api.trufscan.io/mainnet/v1/agents/wallets?owner=$OWNER&limit=20" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+```javascript JavaScript
+const BASE = "https://api.trufscan.io/mainnet/v1";
+const key = process.env.TRUFSCAN_API_KEY;
+
+async function get(path, params = {}) {
+  const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  const body = await res.json();
+  if (!body.ok) {
+    throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+  }
+  return body;
+}
+
+const owner = "0x1111111111111111111111111111111111111111"; // replace with the owner's wallet address
+
+const body = await get("/agents/wallets", { owner, limit: "20" });
+for (const wallet of body.data) {
+  console.log(wallet.maa_address, wallet.rule_id, wallet.created_at);
+}
+```
+
+```python Python
+import json
+import os
+
+import requests
+
+BASE = "https://api.trufscan.io/mainnet/v1"
+KEY = os.environ["TRUFSCAN_API_KEY"]
+
+
+def get(path, **params):
+    res = requests.get(
+        BASE + path,
+        params=params,
+        headers={"Authorization": f"Bearer {KEY}"},
+        timeout=30,
+    )
+    body = res.json()
+    if not body["ok"]:
+        err = body["error"]
+        raise SystemExit(f"{res.status_code} {err['code']}: {err['message']}")
+    return body
+
+owner = "0x1111111111111111111111111111111111111111"  # replace with the owner's wallet address
+
+body = get("/agents/wallets", owner=owner, limit=20)
+for wallet in body["data"]:
+    print(wallet["maa_address"], wallet["rule_id"], wallet["created_at"])
+```
+
+```go Go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+)
+
+const base = "https://api.trufscan.io/mainnet/v1"
+
+func get(path string, params url.Values) map[string]any {
+	req, err := http.NewRequest("GET", base+path+"?"+params.Encode(), nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("TRUFSCAN_API_KEY"))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	var body map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		log.Fatal(err)
+	}
+	if body["ok"] != true {
+		e := body["error"].(map[string]any)
+		log.Fatalf("%d %v: %v", res.StatusCode, e["code"], e["message"])
+	}
+	return body
+}
+
+func printJSON(v any) {
+	out, _ := json.MarshalIndent(v, "", "  ")
+	fmt.Println(string(out))
+}
+
+func main() {
+	owner := "0x1111111111111111111111111111111111111111" // replace with the owner's wallet address
+
+	body := get("/agents/wallets", url.Values{"owner": {owner}, "limit": {"20"}})
+	for _, w := range body["data"].([]any) {
+		wallet := w.(map[string]any)
+		fmt.Println(wallet["maa_address"], wallet["rule_id"], wallet["created_at"])
+	}
+}
+```
+
+</CodeGroup>
+
+## Read a rule
+
+A rule id is 32 bytes of hex, which is 64 characters. `fee_mode` is `bps` or `flat`. `fee_bps` is from 0 to 10000. `fee_flat` is a decimal string in base units. An unknown rule is `404`.
+
+<CodeGroup>
+
+```bash cURL
+RULE_ID=0xabababababababababababababababababababababababababababababababab # a 32-byte rule id
+
+curl -s "https://api.trufscan.io/mainnet/v1/agents/rules/$RULE_ID" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+
+curl -s "https://api.trufscan.io/mainnet/v1/agents/rules/$RULE_ID/allowed-actions" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+```javascript JavaScript
+const BASE = "https://api.trufscan.io/mainnet/v1";
+const key = process.env.TRUFSCAN_API_KEY;
+
+async function get(path, params = {}) {
+  const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  const body = await res.json();
+  if (!body.ok) {
+    throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+  }
+  return body;
+}
+
+const ruleId = "0xabababababababababababababababababababababababababababababababab"; // a 32-byte rule id
+
+const rule = await get(`/agents/rules/${ruleId}`);
+console.log(JSON.stringify(rule.data, null, 2));
+
+const allowed = await get(`/agents/rules/${ruleId}/allowed-actions`);
+for (const entry of allowed.data) {
+  console.log(entry.namespace, entry.action);
+}
+```
+
+```python Python
+import json
+import os
+
+import requests
+
+BASE = "https://api.trufscan.io/mainnet/v1"
+KEY = os.environ["TRUFSCAN_API_KEY"]
+
+
+def get(path, **params):
+    res = requests.get(
+        BASE + path,
+        params=params,
+        headers={"Authorization": f"Bearer {KEY}"},
+        timeout=30,
+    )
+    body = res.json()
+    if not body["ok"]:
+        err = body["error"]
+        raise SystemExit(f"{res.status_code} {err['code']}: {err['message']}")
+    return body
+
+rule_id = "0xabababababababababababababababababababababababababababababababab"  # a 32-byte rule id
+
+rule = get(f"/agents/rules/{rule_id}")
+print(json.dumps(rule["data"], indent=2))
+
+allowed = get(f"/agents/rules/{rule_id}/allowed-actions")
+for entry in allowed["data"]:
+    print(entry["namespace"], entry["action"])
+```
+
+```go Go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+)
+
+const base = "https://api.trufscan.io/mainnet/v1"
+
+func get(path string, params url.Values) map[string]any {
+	req, err := http.NewRequest("GET", base+path+"?"+params.Encode(), nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("TRUFSCAN_API_KEY"))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	var body map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		log.Fatal(err)
+	}
+	if body["ok"] != true {
+		e := body["error"].(map[string]any)
+		log.Fatalf("%d %v: %v", res.StatusCode, e["code"], e["message"])
+	}
+	return body
+}
+
+func printJSON(v any) {
+	out, _ := json.MarshalIndent(v, "", "  ")
+	fmt.Println(string(out))
+}
+
+func main() {
+	ruleID := "0xabababababababababababababababababababababababababababababababab" // a 32-byte rule id
+
+	rule := get("/agents/rules/"+ruleID, url.Values{})
+	printJSON(rule["data"])
+
+	allowed := get("/agents/rules/"+ruleID+"/allowed-actions", url.Values{})
+	for _, e := range allowed["data"].([]any) {
+		entry := e.(map[string]any)
+		fmt.Println(entry["namespace"], entry["action"])
+	}
+}
+```
+
+</CodeGroup>
+
+The allowed actions come back in `(namespace, action)` order. An action can pin a `body_hash`, which is `null` when it is not pinned. This route takes no `limit`. If a rule has as many actions as your page size, the API returns `429` and no partial list.
+
+## Read the audit log
+
+`events` is the rule's append-only log. It is paged with the standard cursor, as in [Pagination](/api/responses-and-errors#pagination). Fields an event type does not carry are `null`. The log always starts from the oldest event, and your key's history window does not cut it.
+
+## Writing
+
+There are no write routes under `agents`. Creating a rule, joining a wallet and executing an action are transactions. They go through the [transactions](/api/transactions) routes, which are not live yet. Until then, use the [SDKs](/sdk/overview).

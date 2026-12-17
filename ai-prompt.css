@@ -1,0 +1,99 @@
+#truf-ai-btn {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  padding: 10px 16px;
+  border: 1px solid #689AFF;
+  border-radius: 999px;
+  background: #0E2FFD;
+  color: #fff;
+  font: 600 14px/1 "DM Sans", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(14, 47, 253, 0.35);
+}
+#truf-ai-btn:hover { background: #2a47ff; }
+#truf-ai-btn:focus-visible, #truf-ai-dialog button:focus-visible, #truf-ai-dialog textarea:focus-visible {
+  outline: 2px solid #689AFF;
+  outline-offset: 2px;
+}
+@media (max-width: 1023px) {
+  #truf-ai-btn { bottom: 88px; right: 14px; }
+}
+
+#truf-ai-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 7, 15, 0.6);
+}
+#truf-ai-overlay[hidden] { display: none; }
+html.truf-ai-lock { overflow: hidden; }
+
+#truf-ai-dialog {
+  width: min(640px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid #d5dbe8;
+  background: #fff;
+  color: #04070F;
+  font-family: "DM Sans", system-ui, sans-serif;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+html.dark #truf-ai-dialog {
+  background: #04070F;
+  color: #f2f5fb;
+  border-color: #1f2a4a;
+}
+#truf-ai-dialog .truf-ai-head { display: flex; align-items: center; justify-content: space-between; }
+#truf-ai-dialog h2 {
+  margin: 0;
+  font: 700 20px/1.2 "Space Grotesk", "DM Sans", system-ui, sans-serif;
+}
+#truf-ai-dialog .truf-ai-close {
+  width: 32px; height: 32px;
+  border: 0; border-radius: 8px;
+  background: transparent; color: inherit;
+  font-size: 24px; line-height: 1; cursor: pointer;
+}
+#truf-ai-dialog .truf-ai-close:hover { background: rgba(104, 154, 255, 0.2); }
+#truf-ai-dialog .truf-ai-help { margin: 8px 0 12px; font-size: 14px; opacity: 0.8; }
+#truf-ai-dialog textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 240px;
+  padding: 12px;
+  resize: vertical;
+  border: 1px solid #c3cbdd;
+  border-radius: 10px;
+  background: #f5f7fc;
+  color: #04070F;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+html.dark #truf-ai-dialog textarea {
+  background: #0b1224;
+  color: #e6ebf7;
+  border-color: #1f2a4a;
+}
+#truf-ai-dialog .truf-ai-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+#truf-ai-dialog .truf-ai-copy {
+  padding: 10px 18px;
+  border: 0; border-radius: 999px;
+  background: #0E2FFD; color: #fff;
+  font: 600 14px/1 "DM Sans", system-ui, sans-serif;
+  cursor: pointer;
+}
+#truf-ai-dialog .truf-ai-copy:hover { background: #2a47ff; }
+#truf-ai-dialog .truf-ai-status { font-size: 13px; color: #0E2FFD; }
+html.dark #truf-ai-dialog .truf-ai-status { color: #689AFF; }
+@media (max-width: 480px) {
+  #truf-ai-dialog textarea { min-height: 200px; }
+}

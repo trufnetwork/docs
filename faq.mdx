@@ -3,64 +3,58 @@ title: "FAQ"
 description: "Frequently Asked Questions about TRUF.NETWORK"
 ---
 
-## Our FAQ aims to answer every question we've been asked on TRUF.NETWORK and TRUF
+### What is TRUF.NETWORK?
 
-### What is the TRUF.NETWORK?
+[TRUF.NETWORK](https://truf.network) is an open network for verifiable data streams and the prediction markets that settle on them. Read the [introduction](/) for more.
 
-TRUF.NETWORK is an application-specific blockchain designed to aggregate, process, and distribute real-time economic data for use in decentralized finance applications and other blockchain ecosystems.
+### What is the \$TRUF token?
 
-### What is the TRUF token and what are its main functions?
+\$TRUF is the native token of TRUF.NETWORK. On mainnet, network fees such as creating a stream, requesting an attestation or creating a market are paid in \$TRUF. See [Tokenomics](/token-governance/tokenomics) for the fee schedule.
 
-TRUF is a cross-chain token that adheres to the ERC-20 and SPL token standards and serves as the economic layer of the TRUF.NETWORK ecosystem. Its main functions include:
-- Data provision and consumption
-- Node operation
-- Governance
-- Incentivizing data providers
+### Where can I get \$TRUF?
 
-### How can users participate in TRUF.NETWORK governance?
+You can buy or trade \$TRUF on the exchanges listed on [Get TRUF](/token-governance/get-truf-token#available-exchanges).
 
-Users can stake and lock their TRUF tokens for designated periods to receive veTRUF tokens, which grant voting rights in protocol decision-making activities.
+### Which networks does TRUF.NETWORK run on?
 
-### What types of data does TRUF.NETWORK provide?
+TRUF.NETWORK runs a mainnet, which uses real collateral, and a testnet, which uses test tokens. See [Networks and addresses](/reference/networks) for chain IDs, endpoints and contract addresses.
 
-TRUF.NETWORK provides real-time economic data, including custom indexes like inflation rates, asset prices, and other economic indicators.
+### Do I need a node?
 
-### How can developers interact with TRUF.NETWORK?
+To use the SDKs, yes. The SDKs talk to a TRUF.NETWORK node, so you either run your own with the [node operator guide](/node-operator-guide) or use a node run by someone you trust. You do not need a node to use the API.
 
-Developers can consume data through an API for off-chain use or an Oracle for on-chain use. They can also create Adapters to process and distribute data within the network.
+### Is the API open?
 
-### What blockchains is TRUF.NETWORK compatible with?
+The [Trufscan](https://trufscan.io) API v1 is in private beta. Its `health` and `capabilities` routes are open. Other routes need a key, and access is limited to invited testers. See the [API overview](/api/overview).
 
-TRUF.NETWORK is available and synchronized across various Layer 1 and EVM-compatible blockchains, including Ethereum, Base, Avalanche, Arbitrum, BSC, Polygon, Fantom, and other EVM chains.
+### How do developers interact with TRUF.NETWORK?
 
-### How does TRUF.NETWORK ensure data reliability and security?
+Through the [SDKs](/sdk/overview) for JavaScript, Python and Go, which talk to a node, or through the Trufscan API v1 while it is in private beta.
 
-TRUF.NETWORK uses a Byzantine Fault Tolerant (BFT) consensus algorithm, cryptographic signatures, and various quality control measures to ensure data authenticity, integrity, and reliability.
+### How do I publish data?
 
-### What is the role of Data Providers in the TRUF.NETWORK ecosystem?
+Data providers publish time-series streams to the network and choose who can read them. See [Publish streams](/sdk/publish-streams).
 
-Data Providers submit verified and quality-controlled data to the network. They can be first-party (original data publishers) or third-party integrators.
+### How do markets settle?
 
-### How does the TRUF token staking mechanism work?
+A market settles from a signed attestation of its stream, taken at or after the settle time. Each winning share redeems for one unit of collateral less a 2% settlement fee. See [Trading](/trading/overview).
 
-TRUF.NETWORK node operators must stake TRUF tokens to be whitelisted and earn fees on the data they provide or facilitate. The amount staked and lock-up period determine the number of veTRUF tokens received.
+### Is there a fee to trade?
 
-### What is veTRUF and how is it different from TRUF?
+Trading itself has no fee. The 2% settlement fee applies only to winning shares, when the market settles.
 
-veTRUF is a token received by users who stake and lock their TRUF tokens. It grants voting rights in the protocol and is non-transferable, unlike TRUF.
+### How are liquidity rewards paid?
 
-### How can users bridge TRUF tokens between different blockchains?
+Liquidity providers who keep orders on both sides of a market close to its midpoint earn a share of the settlement fee. 75% of the fee is split by score over the sampled blocks and paid in the market's collateral when the market settles. See [Liquidity rewards](/rewards/overview).
 
-Users can bridge TRUF tokens through TRUF.NETWORK's user interface, which uses Chainlink's Cross-Chain Interoperability Protocol (CCIP) to transfer tokens between Ethereum, Arbitrum, Base, and Solana networks.
+### How do I bridge \$TRUF?
 
-### On which exchanges is TRUF available?
+There are two different bridges. To move \$TRUF between EVM chains, use the [token bridge](/token-governance/bridge) on [token.truf.network](https://token.truf.network). To deposit \$TRUF onto TRUF.NETWORK, see [Bridge tokens](/sdk/bridging).
 
-TRUF is available on centralized exchanges like KuCoin, Bitstamp, MEXC, and Gate.io, as well as decentralized exchanges like Uniswap, Aerodrome, and Raydium.
+### Where are the white papers?
 
-### How does TRUF.NETWORK maintain data quality?
+The [protocol white paper](/white-papers/protocol) and the [tokenomics white paper](/white-papers/tokenomics) are on the web, with PDFs at [whitepaper.pdf](/pdfs/whitepaper.pdf) and [TN-Whitepaper.pdf](/pdfs/TN-Whitepaper.pdf). The [white papers index](/white-papers/index) lists both.
 
-TRUF.NETWORK employs various quality control measures, including data presence checks, historical comparisons, deviation analysis, and cryptographic authenticity verification. It also has a reputation system for Data Providers.
+### Has TRUF.NETWORK been audited?
 
-### Has the TRUF.NETWORK smart contract been audited?
-
-Yes, Stronghold has successfully fully audited TRUF.NETWORK's governance and staking contracts.
+Audit reports from Decurity, Sherlock and Stronghold are published as PDFs: [Decurity](/pdfs/Decurity_Truflation_Audit_Report.pdf), [Sherlock](/pdfs/Sherlock_Truflation_Audit_Report.pdf) and [Stronghold](/pdfs/Stronghold_Truflation_Audit_Report.pdf).

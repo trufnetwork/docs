@@ -1,0 +1,232 @@
+---
+title: "Overview"
+description: "Read TRUF.NETWORK data and prepare transactions over HTTPS with the Trufscan API v1."
+---
+
+The Trufscan API v1 is an HTTPS API for [TRUF.NETWORK](https://truf.network). It returns JSON. You can read chain data, stream values, prediction markets, wallet activity and agent wallets without running a node.
+
+<Warning>
+The API is in private beta. Access is limited to invited testers for now. `health` and `capabilities` are open to everyone. Every other route needs a key, and it returns `401` without one. If you do not have a key, you can still use the [SDKs](/sdk/overview) with a node.
+</Warning>
+
+## Base URL
+
+Every route starts with a network:
+
+```text
+https://api.trufscan.io/{network}/v1/
+```
+
+`{network}` is `mainnet` or `testnet`. There is no default network. A request never spans two networks. For chain IDs and other network facts, see the [fact sheet](/reference/fact-sheet).
+
+## Namespaces
+
+Routes are grouped into namespaces. A network offers some of them, and `GET /{network}/v1/capabilities` lists the ones that are live. The [reference](/api-reference/health/network-status) marks each endpoint as Live or Coming soon.
+
+| Namespace | What it covers | Key needed | Status | Guide |
+|-----------|----------------|------------|--------|-------|
+| `health` | Node status for one network | No | Live | This page |
+| `capabilities` | The namespaces a network offers | No | Live | [Networks and capabilities](/api/networks-and-capabilities) |
+| `streams` | Records, indexes and taxonomy of one stream | Yes | Live | [Streams](/api/streams) |
+| `markets` | Markets, order books, prices and wallet activity | Yes | Live | [Markets](/api/markets), [Participants](/api/participants) |
+| `agents` | Agent rules and agent wallets | Yes | Live | [Agents](/api/agents) |
+| `chain` | Blocks, transactions, counts and fees | Yes | Live | [Reference](/api-reference/chain/list-blocks) |
+| `bridge` | Transfers, balances and withdrawal proofs | Yes | Live | [Reference](/api-reference/bridge/wallet-balance-on-a-bridge) |
+| `metadata` | Stream listing, search and categories | Yes | Coming soon | None yet |
+| `tx` | Prepare, broadcast and track transactions | Yes | Coming soon | [Transactions](/api/transactions) |
+
+A route in a namespace that is not live returns `409` with the code `namespace_unavailable`, even if you send no key.
+
+## Set up your machine
+
+Pick the language you want to use. You only need one of these. The cURL examples need nothing else on macOS. On Ubuntu, a fresh machine has none of them.
+
+<Tabs>
+  <Tab title="cURL">
+    <CodeGroup>
+
+    ```bash Ubuntu
+    sudo apt-get update && sudo apt-get install -y curl
+    ```
+
+    ```bash macOS
+    # curl ships with macOS. Check it:
+    curl --version
+    ```
+
+    </CodeGroup>
+  </Tab>
+  <Tab title="JavaScript">
+    You need Node 18 or later. Ubuntu 22.04 ships Node 12, so install Node 22 from NodeSource on every Ubuntu version.
+
+    <CodeGroup>
+
+    ```bash Ubuntu
+    sudo apt-get update && sudo apt-get install -y curl ca-certificates
+    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+    sudo apt-get install -y nodejs
+    node --version
+    ```
+
+    ```bash macOS
+    # Install Homebrew first from https://brew.sh if brew is missing.
+    brew install node
+    node --version
+    ```
+
+    </CodeGroup>
+
+    Save each program in a file that ends in `.mjs`, then run it with `node first-call.mjs`.
+  </Tab>
+  <Tab title="Python">
+    <CodeGroup>
+
+    ```bash Ubuntu
+    sudo apt-get update && sudo apt-get install -y python3 python3-venv
+    python3 -m venv .venv
+    . .venv/bin/activate
+    pip install requests
+    ```
+
+    ```bash macOS
+    # Install Homebrew first from https://brew.sh if brew is missing.
+    brew install python
+    python3 -m venv .venv
+    . .venv/bin/activate
+    pip install requests
+    ```
+
+    </CodeGroup>
+
+    Ubuntu 24.04 and recent macOS refuse a plain `pip install` outside a virtual environment, which is why the commands create `.venv`. Run each program with `python3 first-call.py` while the environment is active. Open a new terminal and you activate it again with `. .venv/bin/activate`.
+  </Tab>
+  <Tab title="Go">
+    <CodeGroup>
+
+    ```bash Ubuntu
+    sudo apt-get update && sudo apt-get install -y golang-go
+    go version
+    ```
+
+    ```bash macOS
+    # Install Homebrew first from https://brew.sh if brew is missing.
+    brew install go
+    go version
+    ```
+
+    </CodeGroup>
+
+    Save each program as `main.go` in its own empty folder, then run it with `go run main.go`.
+  </Tab>
+</Tabs>
+
+## Make your first call
+
+`health` needs no key. This program reads the status of the mainnet node. Change `network` to `testnet` for the test network.
+
+<CodeGroup>
+
+```bash cURL
+curl -s "https://api.trufscan.io/mainnet/v1/health"
+```
+
+```javascript JavaScript
+const network = "mainnet"; // or "testnet"
+const res = await fetch(`https://api.trufscan.io/${network}/v1/health`);
+const body = await res.json();
+if (!body.ok) throw new Error(`${body.error.code}: ${body.error.message}`);
+console.log(JSON.stringify(body.data, null, 2));
+```
+
+```python Python
+import json
+
+import requests
+
+network = "mainnet"  # or "testnet"
+res = requests.get(f"https://api.trufscan.io/{network}/v1/health", timeout=30)
+body = res.json()
+if not body["ok"]:
+    raise SystemExit(f"{body['error']['code']}: {body['error']['message']}")
+print(json.dumps(body["data"], indent=2))
+```
+
+```go Go
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+)
+
+func main() {
+	network := "mainnet" // or "testnet"
+	res, err := http.Get("https://api.trufscan.io/" + network + "/v1/health")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	var body struct {
+		OK    bool            `json:"ok"`
+		Data  json.RawMessage `json:"data"`
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		log.Fatal(err)
+	}
+	if !body.OK {
+		log.Fatalf("%s: %s", body.Error.Code, body.Error.Message)
+	}
+	var out bytes.Buffer
+	json.Indent(&out, body.Data, "", "  ")
+	fmt.Println(out.String())
+}
+```
+
+</CodeGroup>
+
+The cURL command prints the whole response. The JavaScript, Python and Go programs print its `data` field, like this:
+
+```json
+{
+  "network": "mainnet",
+  "chain_id": "tn-v2.1",
+  "healthy": true,
+  "syncing": false,
+  "block_height": 3388364,
+  "block_time_ms": 1797485965345,
+  "block_age_ms": 4608
+}
+```
+
+The examples in this guide share a few conventions:
+
+- JavaScript needs Node 18 or later and a file that ends in `.mjs`.
+- Python uses [requests](https://pypi.org/project/requests/), which the setup above installs.
+- Go uses only the standard library.
+- Programs that need a key read it from the `TRUFSCAN_API_KEY` environment variable. Set it in your shell and never put a key in source code. The key is in private beta, so you can read the examples that use one but cannot run them without an invitation.
+- Tabs titled SDK use the [sdk-js](https://github.com/trufnetwork/sdk-js) v1 client. Install it with `npm install @trufnetwork/sdk-js` in the folder that holds your `.mjs` file, after the JavaScript setup above.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Authentication" icon="key" href="/api/authentication">
+    Send your key and read 401 and 403 errors.
+  </Card>
+  <Card title="Networks and capabilities" icon="network-wired" href="/api/networks-and-capabilities">
+    Find out what each network offers before you call it.
+  </Card>
+  <Card title="Responses and errors" icon="brackets-curly" href="/api/responses-and-errors">
+    The response envelope, error codes and pagination.
+  </Card>
+  <Card title="API reference" icon="book" href="/api-reference/health/network-status">
+    Every endpoint, parameter and schema.
+  </Card>
+</Columns>

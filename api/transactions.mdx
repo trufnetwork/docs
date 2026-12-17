@@ -1,0 +1,37 @@
+---
+title: "Transactions"
+description: "Prepare, sign and broadcast transactions through the API. This namespace is coming soon."
+---
+
+<Note>
+The `tx` namespace is not live yet. Today every `tx` route returns `409` with the code `namespace_unavailable`, on both networks. Check [capabilities](/api/networks-and-capabilities) for `tx` before you build on it. To send transactions now, use the [SDKs](/sdk/overview).
+</Note>
+
+The API will let a client write to TRUF.NETWORK without a local transaction encoder. The service never holds your signing key. You sign every transaction yourself.
+
+## The flow
+
+1. **Prepare.** `POST /{network}/v1/tx/prepare` takes a namespace, an action name, the sender address and the typed arguments. It returns an unsigned transaction, the exact message to sign, the fee, the nonce and the chain ID.
+2. **Sign.** You verify the transaction and sign the message with your wallet.
+3. **Broadcast.** `POST /{network}/v1/tx/broadcast` relays the signed transaction and returns its hash.
+4. **Track.** `GET /{network}/v1/tx/{hash}` returns the receipt. While the transaction waits for a block, `height` is `-1`. `GET /{network}/v1/tx/{hash}/events` returns its events.
+
+If you build the transaction yourself with an SDK, call `GET /{network}/v1/tx/params` for the sender's nonce and the chain ID, then go straight to broadcast. A signed transaction whose `chain_id` does not match the route's network is `400`.
+
+## Planned request
+
+The body of `prepare` is one JSON object. Each argument has a `type` and a `value`. This sample transfers \$TRUF on mainnet. Amounts are in base units, written as text:
+
+```json
+{
+  "namespace": "main",
+  "action": "eth_truf_transfer",
+  "sender": "0x1111111111111111111111111111111111111111",
+  "args": [
+    { "type": "text", "value": "0x2222222222222222222222222222222222222222" },
+    { "type": "text", "value": "1000000000000000000" }
+  ]
+}
+```
+
+The routes and fields can still change while the namespace is coming soon. The [reference](/api-reference/tx/prepare-a-transaction) shows the current shapes.

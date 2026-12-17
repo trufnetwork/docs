@@ -1,0 +1,97 @@
+---
+title: "Orders"
+description: "Buy, sell and split orders, holdings, matching, changing and cancelling orders on a TRUF.NETWORK market."
+---
+
+All orders are limit orders on a market's on-chain order book. The rules below come from `032-order-book-actions.sql` in [trufnetwork/node](https://github.com/trufnetwork/node). Where mainnet runs a different version (`032-order-book-actions.prod.sql`), the link points to the mainnet file. The differences are only the bridge names and token decimals.
+
+## Prices and sizes
+
+| Rule | Value | Source |
+|---|---|---|
+| Price | Whole cents from 1 to 99 | [Mainnet buy order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L273-L278) |
+| Size | Whole shares, from 1 to 1,000,000,000 per order | [Mainnet buy order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L280-L289) |
+| Trading window | From creation until block time reaches the market's settle time | [Mainnet buy order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L306-L317) |
+
+## How orders are stored
+
+Each order is a row keyed by market, participant, outcome and price. The sign of the price tells you what it is ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L1476-L1479)):
+
+| Stored price | Meaning |
+|---|---|
+| Negative, for example `-56` | A buy order at 56 cents |
+| `0` | Shares you hold and have not listed |
+| Positive, for example `56` | A sell order at 56 cents |
+
+Two orders of yours on the same market, outcome and price are one row. Adding to it increases the amount and resets its time to the current block, which moves it to the back of the queue at that price ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L1623-L1635)).
+
+## Order types
+
+### Buy
+
+`place_buy_order($query_id, $outcome, $price, $amount)` locks `amount × price / 100` units of collateral and adds a buy order. Then the matching engine runs ([doc](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L1239-L1266), [mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L322-L390)).
+
+Example: buying 100 YES at 56 cents locks 56 units of collateral.
+
+### Sell
+
+`place_sell_order($query_id, $outcome, $price, $amount)` lists shares you already hold. It needs no collateral. It fails if you hold fewer than `amount` unlisted shares of that outcome ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L1462-L1484), [holdings check](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L1578-L1598)).
+
+### Split
+
+`place_split_limit_order($query_id, $true_price, $amount)` is how new shares enter a market from one wallet ([mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L429-L627)). It:
+
+1. Locks `amount` units of collateral, one per pair.
+2. Mints `amount` YES shares and `amount` NO shares.
+3. Keeps the YES shares in your holdings, unlisted.
+4. Lists the NO shares for sale at `100 - true_price`.
+5. Runs the matching engine on the NO sell order.
+
+Example: `place_split_limit_order(1, 56, 100)` locks 100 units, holds 100 YES, and offers 100 NO at 44 cents. If the NO shares sell at 44, you have paid a net 56 cents per YES share.
+
+A split always keeps YES and sells NO. To end up holding NO, split and then sell the YES shares with `place_sell_order`, or buy NO directly.
+
+## Matching
+
+Every new order runs the matching engine. It tries three kinds of match, in this order ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L1126-L1149)):
+
+| Match | When | Result | Source |
+|---|---|---|---|
+| Direct | The best buy price of an outcome is at or above its best sell price | Shares move from seller to buyer at the **sell** price. The buyer gets back the difference between the bid and the sell price. | [match_direct](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L539-L568) |
+| Mint | A YES buy and a NO buy whose prices add up to exactly 100 | A new YES and NO pair is created. Each buyer pays their own price. | [match_mint](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L746-L770) |
+| Burn | A YES sell and a NO sell whose prices add up to exactly 100 | The pair is destroyed. Each seller receives their own price from the vault. | [match_burn](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L903-L928) |
+
+Further rules ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L528-L546)):
+
+- Best price first. At the same price, the older order fills first. Orders with the same block time fill lowest participant ID first.
+- Orders fill partly. Whatever is left stays on the book.
+- One call makes at most 100 fills of each kind. Orders that still cross after that wait for the next order in the market.
+- While either outcome's book still crosses after the direct match, mint and burn are skipped, so a fixed-price mint or burn never jumps a better price.
+- Nothing stops your own orders from matching each other. A bid of yours at or above your own ask on the same outcome will fill against it. So will your own YES and NO orders whose prices add up to exactly 100 when both are buys or both are sells.
+
+## Holdings
+
+Shares you hold sit at price 0. They are not for sale until you list them with `place_sell_order`. At settlement, held shares and listed shares are treated the same: a winning share is paid 0.98 whether or not it is listed ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L347-L359)).
+
+## Changing an order
+
+| Action | What it does | Source |
+|---|---|---|
+| `change_bid($query_id, $outcome, $old_price, $new_price, $new_amount)` | Moves a buy order to a new price and size in one step. Locks or releases only the difference in collateral. Prices are passed negative, as stored. | [doc](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2149-L2205) |
+| `change_ask($query_id, $outcome, $old_price, $new_price, $new_amount)` | Moves a sell order to a new price and size in one step. Extra shares come from your holdings, and shares no longer listed go back to them. | [doc](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2421-L2477) |
+
+A moved order takes the current block time, so it queues behind orders already resting at its new price.
+
+## Cancelling
+
+`cancel_order($query_id, $outcome, $price)` removes one of your orders, with no fee ([doc](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L1934-L1960)):
+
+- A buy order (pass its negative price) returns its locked collateral.
+- A sell order (pass its positive price) returns its shares to your holdings.
+- Holdings (price 0) cannot be cancelled.
+
+Cancelling works until the market is settled, including after the settle time has passed ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2029-L2041)). Orders still open at settlement are handled for you: see [what happens to open orders](/trading/settlement#open-orders-at-settlement).
+
+## When new collateral is paused
+
+If the network owner has paused new collateral on the market's bridge, buy orders, split orders and `change_bid` calls that need more collateral are refused. Selling, `change_ask`, lowering a bid and cancelling still work ([060](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/060-order-book-collateral-pause.sql#L1-L18)).

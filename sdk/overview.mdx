@@ -1,0 +1,62 @@
+---
+title: "SDK overview"
+description: "What the TRUF.NETWORK SDKs do, which one to pick, and where to find each task."
+---
+
+The TRUF.NETWORK SDKs let your code read data streams, publish them, compose them, and trade on markets that settle on them. There is one SDK for each of JavaScript, Python and Go. They cover the same ground, so you can pick the one that fits your stack.
+
+## The three SDKs
+
+| Language | Package | Source |
+| --- | --- | --- |
+| JavaScript and TypeScript | `@trufnetwork/sdk-js` | [sdk-js](https://github.com/trufnetwork/sdk-js) |
+| Python | `trufnetwork-sdk-py` | [sdk-py](https://github.com/trufnetwork/sdk-py) |
+| Go | `github.com/trufnetwork/sdk-go` | [sdk-go](https://github.com/trufnetwork/sdk-go) |
+
+Current versions are in the [fact sheet](/reference/fact-sheet#sdk-versions). The Python SDK wraps the Go SDK, so the two behave alike. They differ in small ways, and each task page notes them.
+
+## What you can do
+
+- **Read.** Get a stream's records, its index series and its first record, for any date range.
+- **Publish.** Create a stream, insert records, and delete it. Choose who may read it.
+- **Compose.** Combine streams into one weighted stream.
+- **Attest.** Ask the network to sign a result so other chains can verify it.
+- **Trade.** Create markets, place and cancel orders, and read the order book.
+- **Settle.** Check how a market ended, and settle one by hand.
+- **Bridge.** Move tokens between Ethereum and the network.
+
+## A node or the API
+
+The SDKs talk to a TRUF.NETWORK node. Run your own, or use one run by someone you trust. [Run a node](/node/quickstart) has the steps, and the [node operator guide](/node-operator-guide) has the detail. The public gateway is being retired.
+
+If you do not want to run a node, use the [API](/api/overview). It is plain HTTP, so it needs no SDK. It is in private beta.
+
+| | SDK with a node | API |
+| --- | --- | --- |
+| Needs a node | Yes | No |
+| Reads | Yes | Yes |
+| Writes and trades | Yes | Yes, through signed transactions |
+| Status | Released | Private beta |
+
+## Pages in this section
+
+| Page | What it covers |
+| --- | --- |
+| [Set up the SDK](/sdk/setup) | Install, connect, keys and funding |
+| [Read stream data](/sdk/read-streams) | Records, index values, first record |
+| [Publish stream data](/sdk/publish-streams) | Create a stream and insert records |
+| [Composed streams](/sdk/composed-streams) | Weighted combinations of streams |
+| [Permissions](/sdk/permissions) | Who can read and compose a stream |
+| [Attestations](/sdk/attestations) | Signed results for other chains |
+| [Markets](/sdk/markets) | Find and create markets |
+| [Orders](/sdk/orders) | Buy, sell, split, cancel, read the book |
+| [Settlement](/sdk/settlement) | How a market ends and how to settle |
+| [Bridge tokens](/sdk/bridging) | Deposit, withdraw, balances |
+
+New here? Follow the [testnet quickstart](/quickstart) for a first read, write and order.
+
+## Conventions
+
+- Every example reads the node address from `TN_NODE_URL` and the key from `TN_PRIVATE_KEY`.
+- Times are Unix seconds. Prices are whole cents from 1 to 99. The [fact sheet](/reference/fact-sheet) holds the rules and limits.
+- Token amounts are in wei, as strings, because they exceed what a JavaScript number holds.

@@ -1,0 +1,80 @@
+---
+title: "Markets"
+description: "Market types, how a market is created, the collateral it uses, and the states it moves through."
+---
+
+A market is one yes or no question about one data stream, answered at a set time. It has two outcomes, YES and NO, and one collateral token. Its question is a query against the stream, packed into the market's `query_components`: the data provider, the stream ID, the query action, and the action's arguments ([create_market](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L110-L117)).
+
+## Market types
+
+The query action decides the type of question. `create_market` only accepts actions on the network's attestation allowlist, because only those can be attested and settled ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L77-L98)).
+
+### Outcome actions (v2)
+
+These four actions answer YES, NO or INVALID. They were added so that a market whose data never arrives still ends, instead of staying open with its collateral locked ([063](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/063-outcome-attestation-actions.sql#L1-L24)).
+
+| Action | ID | YES when |
+|---|---|---|
+| `index_change_in_range_v2` | 13 | The stream's percentage change over a time interval is at least `min` and below `max` |
+| `price_above_threshold_v2` | 14 | The value as of time T is above the threshold |
+| `price_below_threshold_v2` | 15 | The value as of time T is below the threshold |
+| `value_in_range_v2` | 16 | The value as of time T is at least `min` and below `max` |
+
+Rules shared by all four ([063](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/063-outcome-attestation-actions.sql#L8-L24)):
+
+- Each takes a time T, a window W and a tolerance. "The value as of T" is the latest record with an event time in the range T minus tolerance to T.
+- Before block time T, the action refuses to answer, so no capture can resolve the market early.
+- From T, while no record is found, it keeps refusing so the capture can be retried. From block time T + W on, it answers INVALID.
+- Ranges include `min` and exclude `max`, so neighbouring buckets of a multi-outcome question never both win. A missing bound is an open end.
+- They read primitive streams only. A missing, deleted or composed stream counts as "no record", so the market ends INVALID at T + W. `create_market` refuses a v2 market on a composed stream ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L108-L129)).
+- For `index_change_in_range_v2`, a prior value of zero makes the change undefined and resolves INVALID.
+
+### Earlier binary actions
+
+These answer only YES or NO: `price_above_threshold`, `price_below_threshold`, `value_in_range`, `value_equals` ([040](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/040-binary-attestation-actions.sql#L1-L23)) and `index_change_in_range` ([055](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/055-index-change-attestation-action.sql#L1-L35)). Note that `value_in_range` includes both ends of its range, unlike the v2 version.
+
+The network owner can retire an action for new markets. A retired action takes no new markets, but markets already on it still settle ([064](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/064-retired-market-actions.sql#L1-L20), [create_market](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L100-L105)). New markets should use the v2 outcome actions.
+
+## Creating a market
+
+Anyone can call `create_market($bridge, $query_components, $settle_time, $max_spread, $min_order_size)` ([mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L40-L46)). The call fails unless:
+
+| Rule | Source |
+|---|---|
+| The bridge is a supported collateral bridge | [validate_bridge](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L17-L28) |
+| The action is on the allowlist and not retired | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L77-L106) |
+| No market with the same question exists. A market is identified by the hash of its query components. | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L131-L138) |
+| The settle time is in the future | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L140-L147) |
+| `max_spread` is from 1 to 50 and `min_order_size` is at least 1 | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L149-L163) |
+| The caller holds at least 2 \$TRUF on the \$TRUF bridge | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L165-L179) |
+
+`max_spread` is still checked and stored, but nothing uses it: reward eligibility uses a spread the network works out from the midpoint ([code comment](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L120-L125)). `min_order_size` is stored with the market. Neither order placement nor reward sampling checks it.
+
+### Creation fee
+
+Creating a market costs 2 \$TRUF, always paid in \$TRUF whatever the market's collateral. It is transferred to the leader of the block that includes the transaction ([mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L165-L193)).
+
+## Collateral
+
+| Network | Bridge | Token | Source |
+|---|---|---|---|
+| Mainnet | `eth_usdc` | USDC on Ethereum | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/erc20-bridge/000-extension.prod.sql#L30-L37) |
+| Mainnet | `eth_truf` | \$TRUF on Ethereum | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/erc20-bridge/000-extension.prod.sql#L21-L28) |
+| Testnet | `hoodi_tt2` | Test token TT2 on Hoodi | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/erc20-bridge/000-extension.sql#L33-L41) |
+
+Contract addresses are on the [fact sheet](/reference/fact-sheet#contract-addresses). One share pair is backed by one unit of the collateral token: 1 USDC (10<sup>6</sup> base units) or 1 \$TRUF (10<sup>18</sup> base units) ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L30-L38)).
+
+When you place a buy or split order, your collateral moves into the bridge's vault, a balance the network holds for all open markets on that bridge. Payouts, refunds and fees are released from it ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L556-L566)).
+
+The network owner can pause new collateral on a bridge, for example during bridge maintenance. While a bridge is paused, buy orders, split orders and bid increases are refused. Cancelling, selling, lowering a bid, settlement and fee payouts keep working ([060](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/060-order-book-collateral-pause.sql#L1-L18)).
+
+## Lifecycle
+
+| State | What it means | What you can do | Source |
+|---|---|---|---|
+| Open | Created, settle time not reached | Buy, sell, split, change and cancel orders | [buy order checks](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L291-L317) |
+| Closed for trading | Block time has reached the settle time, not yet settled | Cancel open orders. The network attests and settles the market. | [buy order checks](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L314-L317), [cancel_order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2029-L2041) |
+| Settled, YES or NO | `settled` is true and `winning_outcome` is TRUE or FALSE | Nothing. Payouts were made in the settlement transaction. | [settle_market](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2986-L2997) |
+| Settled, INVALID | `settled` is true and `winning_outcome` is NULL | Nothing. Every share was paid 0.50. | [settle_market](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2952-L2963) |
+
+The settle time is a cutoff for trading, not a promise of when the market settles. The network settles the market once a signed attestation taken at or after the settle time exists. See [Settlement](/trading/settlement).

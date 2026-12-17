@@ -1,0 +1,313 @@
+---
+title: "Participants"
+description: "Read a wallet's positions, trades, orders, settlements, rewards and profit and loss."
+---
+
+A participant is a wallet that trades in the markets. These routes sit under `markets` and take the wallet address in the path:
+
+```text
+/{network}/v1/markets/participants/{wallet}/...
+```
+
+The `0x` prefix on the address is optional. Responses return the wallet as lowercase hex with no prefix. Every route needs a key that permits `markets`. Each wallet you name counts toward your key's `wallet_scope`, so a key limited to one wallet gets `403` if you ask about a second.
+
+## Routes
+
+| Route | Kind | Returns |
+|-------|------|---------|
+| [Participant positions](/api-reference/markets/participant-positions) | Live | Holdings and open orders across all markets |
+| [Participant collateral](/api-reference/markets/participant-collateral) | Live | Collateral locked on one bridge |
+| [Participant P&L](/api-reference/markets/participant-p-l) | Indexed | Realized and unrealized profit and loss |
+| [Participant portfolio chart](/api-reference/markets/participant-portfolio-chart) | Indexed | Portfolio value over time |
+| [Participant trades](/api-reference/markets/participant-trades) | Indexed | Fills, newest first |
+| [Participant orders](/api-reference/markets/participant-orders) | Indexed | Order events, optionally grouped by transaction |
+| [Participant settlements](/api-reference/markets/participant-settlements) | Indexed | Won and lost shares and payouts |
+| [Participant rewards](/api-reference/markets/participant-rewards) | Indexed | Liquidity rewards paid to the wallet |
+
+## Positions and P&L
+
+In `positions`, `price` tells you what a row is. `0` is a holding. A negative price is a buy order. A positive price is a sell order. `position_type` says the same in words: `holding`, `buy_order` or `sell_order`. A wallet that never traded gets `200` with an empty `positions` array.
+
+`pnl` returns amounts as decimal strings. Pass `include_open_orders=false` to leave out the value of open orders.
+
+To run the examples, first follow [Set up your machine](/api/overview#set-up-your-machine).
+
+<CodeGroup>
+
+```bash cURL
+WALLET=0x1111111111111111111111111111111111111111 # replace with a wallet address
+
+curl -s "https://api.trufscan.io/mainnet/v1/markets/participants/$WALLET/positions" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+
+curl -s "https://api.trufscan.io/mainnet/v1/markets/participants/$WALLET/pnl" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+```javascript JavaScript
+const BASE = "https://api.trufscan.io/mainnet/v1";
+const key = process.env.TRUFSCAN_API_KEY;
+
+async function get(path, params = {}) {
+  const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  const body = await res.json();
+  if (!body.ok) {
+    throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+  }
+  return body;
+}
+
+const wallet = "0x1111111111111111111111111111111111111111"; // replace with a wallet address
+
+const positions = await get(`/markets/participants/${wallet}/positions`);
+for (const p of positions.data.positions) {
+  console.log(p.query_id, p.outcome ? "YES" : "NO", p.position_type, p.amount);
+}
+
+const pnl = await get(`/markets/participants/${wallet}/pnl`);
+console.log(JSON.stringify(pnl.data, null, 2));
+```
+
+```python Python
+import json
+import os
+
+import requests
+
+BASE = "https://api.trufscan.io/mainnet/v1"
+KEY = os.environ["TRUFSCAN_API_KEY"]
+
+
+def get(path, **params):
+    res = requests.get(
+        BASE + path,
+        params=params,
+        headers={"Authorization": f"Bearer {KEY}"},
+        timeout=30,
+    )
+    body = res.json()
+    if not body["ok"]:
+        err = body["error"]
+        raise SystemExit(f"{res.status_code} {err['code']}: {err['message']}")
+    return body
+
+wallet = "0x1111111111111111111111111111111111111111"  # replace with a wallet address
+
+positions = get(f"/markets/participants/{wallet}/positions")
+for p in positions["data"]["positions"]:
+    print(p["query_id"], "YES" if p["outcome"] else "NO", p["position_type"], p["amount"])
+
+pnl = get(f"/markets/participants/{wallet}/pnl")
+print(json.dumps(pnl["data"], indent=2))
+```
+
+```go Go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+)
+
+const base = "https://api.trufscan.io/mainnet/v1"
+
+func get(path string, params url.Values) map[string]any {
+	req, err := http.NewRequest("GET", base+path+"?"+params.Encode(), nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("TRUFSCAN_API_KEY"))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	var body map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		log.Fatal(err)
+	}
+	if body["ok"] != true {
+		e := body["error"].(map[string]any)
+		log.Fatalf("%d %v: %v", res.StatusCode, e["code"], e["message"])
+	}
+	return body
+}
+
+func printJSON(v any) {
+	out, _ := json.MarshalIndent(v, "", "  ")
+	fmt.Println(string(out))
+}
+
+func main() {
+	wallet := "0x1111111111111111111111111111111111111111" // replace with a wallet address
+
+	positions := get("/markets/participants/"+wallet+"/positions", url.Values{})
+	for _, r := range positions["data"].(map[string]any)["positions"].([]any) {
+		p := r.(map[string]any)
+		fmt.Println(p["query_id"], p["outcome"], p["position_type"], p["amount"])
+	}
+
+	pnl := get("/markets/participants/"+wallet+"/pnl", url.Values{})
+	printJSON(pnl["data"])
+}
+```
+
+```javascript SDK
+import { V1Client } from "@trufnetwork/sdk-js/v1";
+
+const client = new V1Client({
+  baseUrl: "https://api.trufscan.io",
+  network: "mainnet",
+  token: process.env.TRUFSCAN_API_KEY,
+});
+
+const wallet = "0x1111111111111111111111111111111111111111"; // replace with a wallet address
+const positions = await client.markets.participant(wallet, "positions");
+console.log(positions.data.positions);
+
+const pnl = await client.markets.participant(wallet, "pnl");
+console.log(pnl.data);
+```
+
+</CodeGroup>
+
+Replace the address with a real wallet.
+
+## Trades and other lists
+
+`trades`, `orders`, `settlements` and `rewards` are paged lists. `limit` and `cursor` work as in [Pagination](/api/responses-and-errors#pagination). Pass `query_id` to `trades` or `orders` to narrow them to one market. `0` selects every market.
+
+<CodeGroup>
+
+```bash cURL
+WALLET=0x1111111111111111111111111111111111111111 # replace with a wallet address
+
+curl -s "https://api.trufscan.io/mainnet/v1/markets/participants/$WALLET/trades?limit=20" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+```javascript JavaScript
+const BASE = "https://api.trufscan.io/mainnet/v1";
+const key = process.env.TRUFSCAN_API_KEY;
+
+async function get(path, params = {}) {
+  const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  const body = await res.json();
+  if (!body.ok) {
+    throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+  }
+  return body;
+}
+
+const wallet = "0x1111111111111111111111111111111111111111"; // replace with a wallet address
+
+const body = await get(`/markets/participants/${wallet}/trades`, { limit: "20" });
+for (const trade of body.data.trades) {
+  console.log(trade.timestamp, trade.query_id, trade.shares_change, trade.price);
+}
+console.log("next cursor:", body.meta_data.cursor);
+```
+
+```python Python
+import json
+import os
+
+import requests
+
+BASE = "https://api.trufscan.io/mainnet/v1"
+KEY = os.environ["TRUFSCAN_API_KEY"]
+
+
+def get(path, **params):
+    res = requests.get(
+        BASE + path,
+        params=params,
+        headers={"Authorization": f"Bearer {KEY}"},
+        timeout=30,
+    )
+    body = res.json()
+    if not body["ok"]:
+        err = body["error"]
+        raise SystemExit(f"{res.status_code} {err['code']}: {err['message']}")
+    return body
+
+wallet = "0x1111111111111111111111111111111111111111"  # replace with a wallet address
+
+body = get(f"/markets/participants/{wallet}/trades", limit=20)
+for trade in body["data"]["trades"]:
+    print(trade["timestamp"], trade["query_id"], trade["shares_change"], trade["price"])
+print("next cursor:", body["meta_data"]["cursor"])
+```
+
+```go Go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+)
+
+const base = "https://api.trufscan.io/mainnet/v1"
+
+func get(path string, params url.Values) map[string]any {
+	req, err := http.NewRequest("GET", base+path+"?"+params.Encode(), nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("TRUFSCAN_API_KEY"))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	var body map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		log.Fatal(err)
+	}
+	if body["ok"] != true {
+		e := body["error"].(map[string]any)
+		log.Fatalf("%d %v: %v", res.StatusCode, e["code"], e["message"])
+	}
+	return body
+}
+
+func printJSON(v any) {
+	out, _ := json.MarshalIndent(v, "", "  ")
+	fmt.Println(string(out))
+}
+
+func main() {
+	wallet := "0x1111111111111111111111111111111111111111" // replace with a wallet address
+
+	body := get("/markets/participants/"+wallet+"/trades", url.Values{"limit": {"20"}})
+	for _, t := range body["data"].(map[string]any)["trades"].([]any) {
+		trade := t.(map[string]any)
+		fmt.Println(trade["timestamp"], trade["query_id"], trade["shares_change"], trade["price"])
+	}
+	fmt.Println("next cursor:", body["meta_data"].(map[string]any)["cursor"])
+}
+```
+
+</CodeGroup>
+
+On these lists, `data` is an object that holds the page. Trades are in `data.trades`, and the wallet is in `data.wallet_address`. `shares_change` follows the share rule in [Data conventions](/api/responses-and-errors#data-conventions), and `collateral_change` is a decimal string.
+
+`settlements` and `rewards` also carry lifetime totals, such as `total_won`, `total_lost` and `total_rewards`. Those totals are not narrowed by your key's history window.
+
+## History window
+
+If your key has a finite history window, time-ordered lists stop at that point, and P&L is narrowed to it. A cursor walk ends there with `cursor` set to `null`.

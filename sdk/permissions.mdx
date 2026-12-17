@@ -1,0 +1,262 @@
+---
+title: "Permissions"
+description: "Control who can read a stream and which streams can compose it, with the JavaScript, Python or Go SDK."
+---
+
+A stream you create is public. Anyone can read it, and anyone can use it as a child of a composed stream. You can change both. Make a stream private to limit reading to you and the wallets you list. Make composition private to limit which streams may use it as a child. Only the stream's owner can change these settings.
+
+## Before you start
+
+Finish [set up the SDK](/sdk/setup) for your language, then [get free test tokens](/quickstart#2-get-free-test-tokens). A write needs tokens in your wallet on the network.
+
+## Limit who can read
+
+The program makes a stream private, lets one wallet read it, and prints the result. It uses the stream from [Publish stream data](/sdk/publish-streams) and a second wallet address from `READER_ADDRESS`.
+
+<CodeGroup>
+
+```js JavaScript
+import {
+  NodeTNClient,
+  StreamId,
+  StreamType,
+  EthereumAddress,
+  visibility,
+} from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+const wallet = new Wallet(process.env.TN_PRIVATE_KEY);
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+// A stream of your own. The name has the time in it, so you can run this again.
+const streamId = await StreamId.generate(
+  `permissions_${Math.floor(Date.now() / 1000)}`,
+);
+const deployed = await client.deployStream(streamId, StreamType.Primitive);
+await client.waitForTx(deployed.data.tx_hash);
+const stream = client.ownStreamLocator(streamId);
+const reader = EthereumAddress.fromString(process.env.READER_ADDRESS).throw();
+
+const action = client.loadAction();
+
+// 1. Only the owner and listed wallets can read the stream.
+let tx = await action.setReadVisibility(stream, visibility.private);
+await client.waitForTx(tx.data.tx_hash);
+
+// 2. Let one wallet read it.
+tx = await action.allowReadWallet(stream, reader);
+await client.waitForTx(tx.data.tx_hash);
+
+// 3. Check the result.
+const mode = await action.getReadVisibility(stream);
+console.log("read visibility:", mode === visibility.private ? "private" : "public");
+console.log("allowed readers:", await action.getAllowedReadWallets(stream));
+```
+
+```python Python
+import os
+import time
+
+from trufnetwork_sdk_py.client import TNClient
+from trufnetwork_sdk_py.utils import generate_stream_id
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
+
+# A stream of your own. The name has the time in it, so you can run this again.
+stream_id = generate_stream_id(f"permissions_{int(time.time())}")
+client.deploy_stream(stream_id)
+reader = os.environ["READER_ADDRESS"]
+
+# 1. Only the owner and listed wallets can read the stream.
+client.set_read_visibility(stream_id, "private")
+
+# 2. Let one wallet read it.
+client.allow_read_wallet(stream_id, reader)
+
+# 3. Check the result. These calls look at streams you own.
+print("read visibility:", client.get_read_visibility(stream_id))
+print("allowed readers:", client.get_allowed_read_wallets(stream_id))
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	kwiltypes "github.com/trufnetwork/kwil-db/core/types"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+	"github.com/trufnetwork/sdk-go/core/util"
+)
+
+// waitOK waits for a transaction and stops if the node rejected it.
+func waitOK(ctx context.Context, client *tnclient.Client, tx kwiltypes.Hash) {
+	resp, err := client.WaitForTx(ctx, tx, time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if resp.Result.Code != 0 {
+		log.Fatalf("transaction failed: %s", resp.Result.Log)
+	}
+}
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+	key, err := crypto.Secp256k1PrivateKeyFromHex(os.Getenv("TN_PRIVATE_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	actions, err := client.LoadActions()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// A stream of your own. The name has the time in it, so you can run this again.
+	streamID := util.GenerateStreamId(fmt.Sprintf("permissions_%d", time.Now().Unix()))
+	tx, err := client.DeployStream(ctx, streamID, types.StreamTypePrimitive)
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+	stream := client.OwnStreamLocator(streamID)
+	reader, err := util.NewEthereumAddressFromString(os.Getenv("READER_ADDRESS"))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// 1. Only the owner and listed wallets can read the stream.
+	tx, err = actions.SetReadVisibility(ctx, types.VisibilityInput{
+		Stream:     stream,
+		Visibility: util.PrivateVisibility,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+
+	// 2. Let one wallet read it.
+	tx, err = actions.AllowReadWallet(ctx, types.ReadWalletInput{Stream: stream, Wallet: reader})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+
+	// 3. Check the result.
+	mode, err := actions.GetReadVisibility(ctx, stream)
+	if err != nil {
+		log.Fatal(err)
+	}
+	readers, err := actions.GetAllowedReadWallets(ctx, stream)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("read visibility private:", mode != nil && *mode == util.PrivateVisibility)
+	fmt.Println("allowed readers:", len(readers))
+}
+```
+
+</CodeGroup>
+
+Save the program as `~/tn-js/permissions.js`, `~/tn-py/permissions.py` or `~/tn-go/permissions.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && export READER_ADDRESS=0x000000000000000000000000000000000000dEaD && cd ~/tn-js && node permissions.js
+```
+
+```bash Python
+. ~/tn-env.sh && export READER_ADDRESS=0x000000000000000000000000000000000000dEaD && cd ~/tn-py && .venv/bin/python permissions.py
+```
+
+```bash Go
+. ~/tn-env.sh && export READER_ADDRESS=0x000000000000000000000000000000000000dEaD && cd ~/tn-go && go run permissions.go
+```
+
+</CodeGroup>
+
+## Parameters
+
+| Input | JavaScript | Python | Go | Meaning |
+| --- | --- | --- | --- | --- |
+| Read visibility | `setReadVisibility(stream, visibility.private)` | `set_read_visibility(id, "private")` | `SetReadVisibility` with `util.PrivateVisibility` | `public` or `private`. |
+| Allow a reader | `allowReadWallet(stream, wallet)` | `allow_read_wallet(id, address)` | `AllowReadWallet` | Adds a wallet to the read list. |
+| Remove a reader | `disableReadWallet` | `disable_read_wallet` | `DisableReadWallet` | Removes it. |
+| Compose visibility | `setComposeVisibility` | `set_compose_visibility` | `SetComposeVisibility` | Who may use the stream as a child. |
+| Allow a composer | `allowComposeStream(stream, composed)` | `allow_compose_stream(id)` | `AllowComposeStream(locator)` | Lets one composed stream use it as a child. |
+| Read the settings | `getReadVisibility`, `getAllowedReadWallets`, `getComposeVisibility`, `getAllowedComposeStreams` | `get_read_visibility`, `get_allowed_read_wallets`, `get_compose_visibility`, `get_allowed_compose_streams` | the same names with `Get` | Current visibility and lists. |
+
+Differences between the SDKs:
+
+- In JavaScript and Go, you pass a stream locator, which is an id and an owner address. That lets you read the settings of any stream. The Python getters take only a stream id and look at streams you own.
+- Go reports visibility as `0` for public and `1` for private, as a pointer that is `nil` when the stream has no explicit setting. A stream with no setting is public.
+- JavaScript names both streams in `allowComposeStream(stream, composed)`. The Python and Go calls take only one stream, so after you call them, check the outcome with the `get_allowed_compose_streams` family of reads.
+
+Private streams are checked by the node on every read, so a wallet that is not on the list gets an error, not an empty result. Composed streams add one rule: a composed stream can be read only by someone who may read all of its children.
+
+## What you get back
+
+A run prints `read visibility: private` and the list of allowed readers. This is the real output on testnet. Go prints the number of readers, and JavaScript prints each reader as an object. The address is lower case in all three.
+
+<CodeGroup>
+
+```text JavaScript
+read visibility: private
+allowed readers: [
+  _EthereumAddress {
+    address: '0x000000000000000000000000000000000000dead',
+    correctlyCreated: true
+  }
+]
+```
+
+```text Python
+read visibility: private
+allowed readers: ['0x000000000000000000000000000000000000dead']
+```
+
+```text Go
+read visibility private: true
+allowed readers: 1
+```
+
+</CodeGroup>
+
+The program makes a new stream each run, so it costs one stream fee.
+
+## Common errors
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `Stream does not exist` | The id was never created, or you are on a different network. | Create the stream first. See [publish stream data](/sdk/publish-streams). |
+| A permission error | You are not the owner of the stream. | Use the owner's key. |
+| `KeyError: 'READER_ADDRESS'` | The variable is not set. | Export it, as above. |
+
+## Next
+
+- [Composed streams](/sdk/composed-streams) uses compose permissions.
+- [Publish stream data](/sdk/publish-streams) creates the stream.
+- [Read stream data](/sdk/read-streams) shows how reads work.

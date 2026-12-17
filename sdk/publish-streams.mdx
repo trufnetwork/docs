@@ -1,0 +1,306 @@
+---
+title: "Publish stream data"
+description: "Create a primitive stream, insert records into it, read them back, and delete it with the JavaScript, Python or Go SDK."
+---
+
+Use the SDKs to publish your own data. You create a stream, which is a named series of values over time. You then insert records into it. Anyone permitted to read it can use it, and you can combine it with other streams in a [composed stream](/sdk/composed-streams).
+
+## Before you start
+
+Finish [set up the SDK](/sdk/setup) for your language, then [get free test tokens](/quickstart#2-get-free-test-tokens). A write needs tokens in your wallet on the network.
+
+### What it costs
+
+Writes cost tokens in your wallet on the network. The node charges the fee in \$TRUF (`hoodi_tt` on testnet) and pays it to the block leader. Creating a stream and inserting records are each charged per transaction. The amounts are in the [network fees table](/reference/fact-sheet#network-fees). No role is needed.
+
+## Publish a stream
+
+The program creates a stream, inserts two records, reads them back, and deletes the stream.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient, StreamId, StreamType } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+const wallet = new Wallet(process.env.TN_PRIVATE_KEY);
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+// The stream id is derived from a name, so the same name gives the same id.
+const streamId = await StreamId.generate("docs_example_price");
+const stream = client.ownStreamLocator(streamId);
+
+// 1. Create the stream. Wait for it before you write to it.
+const deployed = await client.deployStream(streamId, StreamType.Primitive);
+await client.waitForTx(deployed.data.tx_hash);
+console.log("stream created:", streamId.getId());
+
+// 2. Insert records. eventTime is in Unix seconds, value is a decimal string.
+const action = client.loadPrimitiveAction();
+const now = Math.floor(Date.now() / 1000);
+const inserted = await action.insertRecords([
+  { stream, eventTime: now - 60, value: "100.50" },
+  { stream, eventTime: now, value: "101.25" },
+]);
+await client.waitForTx(inserted.data.tx_hash);
+
+// 3. Read them back.
+const { data: records } = await client.loadAction().getRecord(stream, {
+  from: now - 120,
+  to: now,
+});
+console.log(records);
+
+// 4. Delete the stream when you no longer need it.
+const destroyed = await client.destroyStream(stream);
+await client.waitForTx(destroyed.data.tx_hash);
+console.log("stream deleted");
+```
+
+```python Python
+import os
+import time
+
+from trufnetwork_sdk_py.client import TNClient
+from trufnetwork_sdk_py.utils import generate_stream_id
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
+
+# The stream id is derived from a name, so the same name gives the same id.
+stream_id = generate_stream_id("docs_example_price")
+
+# 1. Create the stream. The call waits until the node has confirmed it.
+client.deploy_stream(stream_id)
+print("stream created:", stream_id)
+
+# 2. Insert records. date is in Unix seconds.
+now = int(time.time())
+client.insert_records(
+    stream_id,
+    [
+        {"date": now - 60, "value": 100.50},
+        {"date": now, "value": 101.25},
+    ],
+)
+
+# 3. Read them back.
+records = client.get_records(
+    stream_id,
+    data_provider=client.get_current_account(),
+    date_from=now - 120,
+    date_to=now,
+    use_cache=False,
+).data
+print(records)
+
+# 4. Delete the stream when you no longer need it.
+client.destroy_stream(stream_id)
+print("stream deleted")
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	kwiltypes "github.com/trufnetwork/kwil-db/core/types"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+	"github.com/trufnetwork/sdk-go/core/util"
+)
+
+// waitOK waits for a transaction and stops if the node rejected it.
+// WaitForTx returns no error for a transaction that ran and failed,
+// so you must check the result code yourself.
+func waitOK(ctx context.Context, client *tnclient.Client, tx kwiltypes.Hash) {
+	resp, err := client.WaitForTx(ctx, tx, time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if resp.Result.Code != 0 {
+		log.Fatalf("transaction failed: %s", resp.Result.Log)
+	}
+}
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+	key, err := crypto.Secp256k1PrivateKeyFromHex(os.Getenv("TN_PRIVATE_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	owner := client.Address()
+
+	// The stream id is derived from a name, so the same name gives the same id.
+	streamID := util.GenerateStreamId("docs_example_price")
+
+	// 1. Create the stream. Wait for it before you write to it.
+	tx, err := client.DeployStream(ctx, streamID, types.StreamTypePrimitive)
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+	fmt.Println("stream created:", streamID.String())
+
+	// 2. Insert records. EventTime is in Unix seconds.
+	primitive, err := client.LoadPrimitiveActions()
+	if err != nil {
+		log.Fatal(err)
+	}
+	now := int(time.Now().Unix())
+	tx, err = primitive.InsertRecords(ctx, []types.InsertRecordInput{
+		{DataProvider: owner.Address(), StreamId: streamID.String(), EventTime: now - 60, Value: 100.50},
+		{DataProvider: owner.Address(), StreamId: streamID.String(), EventTime: now, Value: 101.25},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+
+	// 3. Read them back.
+	from := now - 120
+	result, err := primitive.GetRecord(ctx, types.GetRecordInput{
+		DataProvider: owner.Address(),
+		StreamId:     streamID.String(),
+		From:         &from,
+		To:           &now,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, r := range result.Results {
+		fmt.Println(r.EventTime, r.Value.String())
+	}
+
+	// 4. Delete the stream when you no longer need it.
+	tx, err = client.DestroyStream(ctx, streamID)
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+	fmt.Println("stream deleted")
+}
+```
+
+</CodeGroup>
+
+Save the program as `~/tn-js/publish.js`, `~/tn-py/publish.py` or `~/tn-go/publish.go`, then run it:
+
+<CodeGroup>
+
+```bash JavaScript
+. ~/tn-env.sh && cd ~/tn-js && node publish.js
+```
+
+```bash Python
+. ~/tn-env.sh && cd ~/tn-py && .venv/bin/python publish.py
+```
+
+```bash Go
+. ~/tn-env.sh && cd ~/tn-go && go run publish.go
+```
+
+</CodeGroup>
+
+## Parameters
+
+| Input | JavaScript | Python | Go | Meaning |
+| --- | --- | --- | --- | --- |
+| Stream id | `StreamId.generate(name)` | `generate_stream_id(name)` | `util.GenerateStreamId(name)` | An id made from a name. The same name always gives the same id. |
+| Stream type | `StreamType.Primitive` | `STREAM_TYPE_PRIMITIVE` (the default) | `types.StreamTypePrimitive` | A primitive stream holds records. A [composed stream](/sdk/composed-streams) combines others. |
+| Event time | `eventTime` | `date` | `EventTime` | When the value applies, in Unix seconds. |
+| Value | `value` (string) | `value` (float) | `Value` (float64) | The number to store. |
+| Allow zeros | `deployStream(..., allowZeros)` | `allow_zeros=True` | `DeployStreamWithOptions` | By default a value of 0 is dropped on insert. Turn this on if 0 is a real reading. |
+
+Notes:
+
+- You own the streams you create. In Python and Go, the data provider for your own streams is your address, which the client fills in or reads from `Address()`.
+- Insert in batches: the fee is per transaction, not per record.
+- `waitForTx` (JavaScript), `WaitForTx` (Go) and the default `wait=True` (Python) hold until the node has confirmed the transaction. Wait for a stream to exist before you write to it.
+- **Go does not raise an error for a transaction that failed.** `WaitForTx` returns normally, and the failure is in `resp.Result.Code` and `resp.Result.Log`. The example checks them.
+
+## What you get back
+
+A run prints the new stream id, then your two records as event time and value pairs, then `stream deleted`. This is the real output on testnet. The stream id is the same every run, because it comes from the name. The event times are the time you ran it.
+
+<CodeGroup>
+
+```text JavaScript
+stream created: stce60924ff5814c0bea62a584de4a7b
+[
+  { eventTime: '1797489389', value: '100.500000000000000000' },
+  { eventTime: '1797489449', value: '101.250000000000000000' }
+]
+stream deleted
+```
+
+```text Python
+stream created: stce60924ff5814c0bea62a584de4a7b
+[StreamRecord(EventTime='1797489408', Value=100.5), StreamRecord(EventTime='1797489468', Value=101.25)]
+stream deleted
+```
+
+```text Go
+stream created: stce60924ff5814c0bea62a584de4a7b
+1797489413 100.500000000000000000
+1797489473 101.250000000000000000
+stream deleted
+```
+
+</CodeGroup>
+
+With a wallet that has no tokens, the first write is refused:
+
+<CodeGroup>
+
+```text JavaScript
+Error: Transaction failed: status 200 : log message ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+```
+
+```text Python
+RuntimeError: transaction failed: ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+```
+
+```text Go
+transaction failed: ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+```
+
+</CodeGroup>
+
+## Common errors
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `Insufficient balance for stream creation. Required: 100 TRUF per stream` | The wallet holds too little of the fee token. | Fund it. See [set up the SDK](/sdk/setup#fund-the-wallet). |
+| `Stream not found` on insert, in Go | The create transaction failed and you did not check it. | Check `resp.Result.Code` after `WaitForTx`. |
+| `Stream does not exist` | You wrote to a stream id that was never created, or was deleted. | Create it first and wait for the transaction. |
+| `Transaction failed: status 200 : log message ERROR: ...` (JavaScript) | The node ran the transaction and rejected it. The text after `ERROR:` says why. | Read it and fix the cause. |
+
+## Next
+
+- [Composed streams](/sdk/composed-streams) combine several streams by weight.
+- [Permissions](/sdk/permissions) controls who can read your stream.
+- [Read stream data](/sdk/read-streams) reads any stream.
+- The [fact sheet](/reference/fact-sheet) lists networks and bridges.

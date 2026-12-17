@@ -1,0 +1,53 @@
+name: Docs drift
+
+on:
+  schedule:
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch the API specification
+        # Optional: a read-only token for the private indexer repo. Without it the endpoint check is skipped.
+        env:
+          INDEXER_READ_TOKEN: ${{ secrets.INDEXER_READ_TOKEN }}
+        run: |
+          if [ -n "$INDEXER_READ_TOKEN" ]; then
+            curl -sfL -H "Authorization: Bearer $INDEXER_READ_TOKEN" -H "Accept: application/vnd.github.raw" \
+              https://api.github.com/repos/trufnetwork/indexer/contents/api/docs/swagger.json -o swagger.json
+          fi
+      - name: Compare the docs with the code and the live API
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          if [ -f swagger.json ]; then
+            python3 scripts/check-drift.py --swagger swagger.json > report.md
+          else
+            python3 scripts/check-drift.py > report.md
+          fi
+          echo "drift=$?" >> "$GITHUB_OUTPUT"
+          cat report.md
+      - name: Open or update the drift issue
+        if: steps.check.outputs.drift == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Docs are behind the code"
+          n=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body-file report.md
+          else
+            gh issue create --title "$title" --body-file report.md
+          fi

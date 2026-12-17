@@ -1,0 +1,217 @@
+---
+title: "Calculation"
+description: "The full liquidity reward math, from sampling to payout, with every step linked to the code and checked against a real mainnet market."
+---
+
+This page follows the code step by step. Sampling is in `034-order-book-rewards.sql` and the scheduler in the `tn_lp_rewards` extension. Payout is in `distribute_fees`, in the mainnet file `033-order-book-settlement.prod.sql`. All links are pinned to [trufnetwork/node](https://github.com/trufnetwork/node) commit [`d83cc5a`](https://github.com/trufnetwork/node/tree/d83cc5ac16147ca9d814f39a3704fe13098a1eb7).
+
+Prices are whole cents. On the node, buy orders are stored with a negative price, sell orders with a positive price, and held shares with price 0. The formulas below use positive prices throughout.
+
+## Part 1: sampling
+
+### Step 1: when a sample is taken
+
+At the end of every block whose height $h$ satisfies $h \bmod N = 0$, every node samples the open markets ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_lp_rewards/tn_lp_rewards.go#L171-L182)). $N$ is `sampling_interval_blocks`, 50 by default and on mainnet and testnet as read on 2026-12-17 ([config](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/042-lp-rewards-config.sql#L32-L45)).
+
+Each run samples up to `max_markets_per_run` open markets (1000), lowest market ID first ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L334-L354)). A block is never sampled twice for the same market ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L105-L109)).
+
+Settlement takes one more sample at its own block, before it clears the book ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L397-L399)).
+
+### Step 2: midpoint
+
+Let $b$ be the highest YES bid and $a$ the lowest YES ask. Only YES orders count. If either is missing, the sample records nothing ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L124-L152)).
+
+$$
+m = \left\lfloor \frac{a + b}{2} \right\rfloor
+$$
+
+### Step 3: spread
+
+$$
+\delta = \lvert m - (100 - m) \rvert
+\qquad
+S = \begin{cases}
+5 & \delta < 30 \\
+4 & 30 \le \delta < 60 \\
+3 & 60 \le \delta < 80 \\
+\text{no sample} & \delta \ge 80
+\end{cases}
+$$
+
+([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L156-L170))
+
+### Step 4: eligible pairs
+
+A pair is two orders of the same participant: a sell on one outcome at price $s$ and a buy on the other outcome at $100 - s$, with equal amounts $q$ at those price levels ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L221-L227)). The code writes this as `p1.price = 100 + p2.price`, where `p1` is the sell (positive) and `p2` the buy (negative).
+
+Call $y$ the price of the pair's YES leg and $n = 100 - y$ the price of its NO leg. For a sell YES pair, $y = s$. For a sell NO pair, $y = 100 - s$. The pair is eligible only if both legs are strictly inside the spread ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L228-L240)):
+
+$$
+m - S < y < m + S
+\quad\text{and}\quad
+(100 - m) - S < n < (100 - m) + S
+$$
+
+### Step 5: pair score
+
+$$
+d = \min\big(\lvert m - y \rvert,\ \lvert (100 - m) - n \rvert\big)
+\qquad
+\text{score} = q \times \left( \frac{S - d}{S} \right)^2
+$$
+
+([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L260-L290)). Because $n = 100 - y$, the two distances are equal, so $d = \lvert m - y \rvert$.
+
+### Step 6: participant score
+
+Add up participant $i$'s sell YES pairs and sell NO pairs separately, and take the smaller ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L174-L188)):
+
+$$
+P_i = \min\Big( \sum_{\text{sell YES pairs}} \text{score},\ \sum_{\text{sell NO pairs}} \text{score} \Big)
+$$
+
+### Step 7: reward percent for the sample
+
+$$
+r_{i,b} = \operatorname{round}_2\left( 100 \times \frac{P_i}{\sum_j P_j} \right)
+$$
+
+stored for block $b$ with two decimals, `NUMERIC(5,2)`. Here and below, rounding is to the nearest value, with halves rounded up. Because each share is rounded on its own, one block's percents can add up to slightly more or less than 100 ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L313-L318), [table](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L49-L58)). If every score is zero, the sample records nothing ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L251-L254)).
+
+## Part 2: payout at settlement
+
+### Step 8: the liquidity providers' share
+
+With $F$ the market's settlement fee in base units, 2% of one unit per winning share ([fee code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L382-L383)):
+
+$$
+L = F - 2 \operatorname{round}\left( \frac{125\,F}{1000} \right)
+$$
+
+On both mainnet tokens $F$ is always a multiple of 8, so $\frac{125\,F}{1000}$ is a whole number and nothing is rounded here.
+
+([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L126-L129))
+
+### Step 9: number of samples
+
+$B$ is the number of distinct blocks with at least one sample row for this market ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L133-L134)). Blocks where nobody qualified are not counted.
+
+### Step 10: each provider's payout
+
+$$
+\text{LP}_i = \operatorname{round}\left( \frac{L \times \sum_b r_{i,b}}{100 \times B} \right)
+$$
+
+rounded to the nearest base unit, halves up. A sample you are not in adds 0 to your sum ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L256), [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L270)).
+
+### Step 11: rounding remainder
+
+$$
+R = L - \sum_i \text{LP}_i
+$$
+
+$R$ is usually a few base units and can be negative. It is added to the payout of the lowest participant ID among everyone with a sample row for the market, including rows with a 0.00 share. A participant gets a row in a sample when they have at least one eligible pair, even if their score for that sample is 0 ([payout code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L248-L271), [sample rows](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L260-L319)). The payouts are released from the bridge vault in the settlement transaction ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L295-L299)).
+
+## Example 1: two providers
+
+A USDC market (1 USDC = 1,000,000 base units). The book's best YES bid is 48 and lowest YES ask is 52.
+
+**Sampling.** $m = \lfloor (52 + 48)/2 \rfloor = 50$, $\delta = 0$, so $S = 5$.
+
+Provider A has a sell YES pair (sell YES 52, buy NO 48, 100 shares each) and a sell NO pair (sell NO 52, buy YES 48, 100 shares each).
+
+| Pair | $y$ | $d$ | Score |
+|---|---|---|---|
+| Sell YES 52, buy NO 48 | 52 | 2 | $100 \times (3/5)^2 = 36$ |
+| Sell NO 52, buy YES 48 | 48 | 2 | $100 \times (3/5)^2 = 36$ |
+
+$P_A = \min(36, 36) = 36$. Provider B also scores 36.
+
+Over the market's life there are 40 sampled blocks. A is present in 30 of them, B in all 40.
+
+- In the 30 blocks with both: $r_A = r_B = 50.00$.
+- In the 10 blocks with only B: $r_B = 100.00$.
+
+So $\sum_b r_{A,b} = 1500$ and $\sum_b r_{B,b} = 30 \times 50 + 10 \times 100 = 2500$, with $B = 40$.
+
+**Payout.** 1,000 winning shares make $F = 20{,}000{,}000$ (20 USDC), so $L = 20{,}000{,}000 - 2 \times 2{,}500{,}000 = 15{,}000{,}000$.
+
+$$
+\text{LP}_A = \operatorname{round}\left( \frac{15{,}000{,}000 \times 1500}{100 \times 40} \right) = 5{,}625{,}000
+\qquad
+\text{LP}_B = \operatorname{round}\left( \frac{15{,}000{,}000 \times 2500}{100 \times 40} \right) = 9{,}375{,}000
+$$
+
+The sum is 15,000,000, so $R = 0$. A receives 5.625 USDC and B receives 9.375 USDC.
+
+## Example 2: a real mainnet market
+
+Market **3861** on mainnet: a `value_in_range_v2` question on stream `st7141645dad622b975881c03b57ba96`, YES if the value is at least 7.14 and below 7.17. USDC collateral. Its settle time was 2026-12-13 06:35:00 UTC. It settled as NO in block 3,353,449, in transaction [`0x3fcd9e22…50a1`](https://trufscan.io/tx/0x3fcd9e22758f0969dbfc301713cbe8eb0157f1528fa8debf81028dea6c1050a1).
+
+The data below was read on 2026-12-17 from a mainnet node with the public view actions `get_market_info`, `list_order_events` ([061](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/061-indexer-read-actions.sql#L346-L366)), `get_distribution_summary` and `get_distribution_details` ([036](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/036-order-book-audit.sql#L152-L221)).
+
+**The fee.** The settlement transaction recorded these winning positions:
+
+| Participant | Winning NO shares |
+|---|---|
+| 18 | 22 |
+| 24 | 2 |
+
+24 winning shares at 2% of 1,000,000 units each:
+
+$$
+F = 24 \times 1{,}000{,}000 \times \frac{2}{100} = 480{,}000 \text{ units (0.48 USDC)}
+$$
+
+**The split.**
+
+$$
+\frac{125 \times 480{,}000}{1000} = 60{,}000
+\qquad
+L = 480{,}000 - 2 \times 60{,}000 = 360{,}000
+$$
+
+**The samples.** `get_distribution_summary(3861)` reports $B = 2$ sampled blocks and one paid provider. `get_distribution_details` reports participant 18 with $\sum_b r_{18,b} = 200.00$, that is, 100.00% in each of the two samples: they were the only qualifying provider both times.
+
+**The payout.**
+
+$$
+\text{LP}_{18} = \operatorname{round}\left( \frac{360{,}000 \times 200}{100 \times 2} \right) = 360{,}000
+\qquad
+R = 360{,}000 - 360{,}000 = 0
+$$
+
+| Value | Recomputed here | Recorded on-chain |
+|---|---|---|
+| Liquidity providers, total | 360,000 | 360,000 |
+| Paid to participant 18 | 360,000 (0.36 USDC) | 360,000 |
+| Data provider | 60,000 | 60,000 |
+| Validators, total | 60,000 | 60,000 |
+| Sum of the three | 480,000 | 480,000 |
+
+Everything matches.
+
+## Example 3: rounding
+
+Three providers each score the same in a single sample, so each gets $r = \operatorname{round}_2(100/3) = 33.33$. With $L = 15{,}000{,}000$ and $B = 1$:
+
+$$
+\text{LP}_i = \operatorname{round}\left( \frac{15{,}000{,}000 \times 33.33}{100 \times 1} \right) = 4{,}999{,}500
+\qquad
+R = 15{,}000{,}000 - 3 \times 4{,}999{,}500 = 1{,}500
+$$
+
+The 1,500 units go to the lowest participant ID among the market's sample rows.
+
+## Check your own rewards
+
+These view actions are public. Call them through any [SDK](/sdk/overview) against a node:
+
+| Action | Returns | Source |
+|---|---|---|
+| `get_distribution_summary($query_id)` | Totals for a settled market, including `block_count` ($B$) | [036](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/036-order-book-audit.sql#L152-L180) |
+| `get_distribution_details($distribution_id)` | Each receiver's amount and summed reward percent | [036](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/036-order-book-audit.sql#L197-L221) |
+| `get_participant_reward_history($wallet_hex)` | Every distribution a wallet received | [036](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/036-order-book-audit.sql#L238-L267) |
+| `get_lp_rewards_config()` | The current sampling interval and market limit | [042](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/042-lp-rewards-config.sql#L57-L70) |
+
+In the details, a receiver who was also the market's data provider or a validator has those amounts added to the same row.

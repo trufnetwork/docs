@@ -1,0 +1,188 @@
+---
+title: "Fact sheet"
+description: "The numbers and rules behind TRUF.NETWORK markets, fees and rewards, each linked to its source."
+---
+
+<Note>
+Last verified on 2026-12-17. Every row links to the code, contract, registry or live endpoint it comes from. Code links are pinned to a commit, so they show exactly what was checked. Each update to this page re-checks every row against its source, and the date above changes with it.
+</Note>
+
+Other pages in these docs cite this sheet. When a page and this sheet disagree, this sheet and its sources win.
+
+Code links point to these commits:
+
+- [trufnetwork/node](https://github.com/trufnetwork/node) at [`d83cc5a`](https://github.com/trufnetwork/node/tree/d83cc5ac16147ca9d814f39a3704fe13098a1eb7)
+- [trufnetwork/sdk-js](https://github.com/trufnetwork/sdk-js) at [`63108d4`](https://github.com/trufnetwork/sdk-js/tree/63108d4b2dbf46729d25ea4360b294457f7f2e6f)
+- [trufnetwork/sdk-py](https://github.com/trufnetwork/sdk-py) at [`2859d81`](https://github.com/trufnetwork/sdk-py/tree/2859d81865dc4ac63b4b4d12ddb728173fcdbd70)
+
+Mainnet runs a set of mainnet overrides, the files ending in `.prod.sql`. Where a mainnet override exists, the rows below cite it.
+
+## Networks and endpoints
+
+| Fact | Value | Source |
+|---|---|---|
+| Mainnet chain ID | `tn-v2.1` | [Live health endpoint](https://api.trufscan.io/mainnet/v1/health), [sdk-js README](https://github.com/trufnetwork/sdk-js/blob/63108d4b2dbf46729d25ea4360b294457f7f2e6f/README.md#L58) |
+| Testnet chain ID | `testnet-v1` | [Live health endpoint](https://api.trufscan.io/testnet/v1/health), [sdk-js example](https://github.com/trufnetwork/sdk-js/blob/63108d4b2dbf46729d25ea4360b294457f7f2e6f/examples/history_example/index.ts#L18) |
+| How to connect | The node URL is always a setting in your client. Point it at a node you run, or at a node someone runs for you. | [sdk-js local node guide](https://github.com/trufnetwork/sdk-js/blob/63108d4b2dbf46729d25ea4360b294457f7f2e6f/docs/local-node-guide.md#L17) |
+| Default URL of your own node | `http://localhost:8484` | [sdk-js local node guide](https://github.com/trufnetwork/sdk-js/blob/63108d4b2dbf46729d25ea4360b294457f7f2e6f/docs/local-node-guide.md#L17) |
+| Public gateway | Being retired. Do not build on it. | [sdk-js README](https://github.com/trufnetwork/sdk-js/blob/63108d4b2dbf46729d25ea4360b294457f7f2e6f/README.md#L53) |
+| Trufscan API v1 base URL | `https://api.trufscan.io/{network}/v1/`, where `{network}` is `mainnet` or `testnet` | [Mainnet capabilities](https://api.trufscan.io/mainnet/v1/capabilities), [testnet capabilities](https://api.trufscan.io/testnet/v1/capabilities) |
+| Trufscan API v1 access | Private beta. `health` and `capabilities` are open. Other routes, such as `markets`, need a key. | [Mainnet markets route](https://api.trufscan.io/mainnet/v1/markets) |
+| Trufscan API v1 namespaces | `agents`, `bridge`, `chain`, `health`, `markets`, `streams` | [Mainnet capabilities](https://api.trufscan.io/mainnet/v1/capabilities) |
+| TRUF.NETWORK explorer | [trufscan.io](https://trufscan.io) | [trufscan.io](https://trufscan.io) |
+| Ethereum contract explorer | [etherscan.io](https://etherscan.io) | [etherscan.io](https://etherscan.io) |
+| Hoodi testnet contract explorer | [hoodi.etherscan.io](https://hoodi.etherscan.io) | [Testnet bridge declarations](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/erc20-bridge/000-extension.sql#L22-L41) |
+
+## Contract addresses
+
+Each bridge is an escrow contract on Ethereum (mainnet) or Hoodi (testnet). The token each bridge holds was read from the contract itself on 2026-12-17.
+
+### Mainnet
+
+| Fact | Chain | Address | Source |
+|---|---|---|---|
+| \$TRUF token (ERC-20, symbol `TRUF`, 18 decimals) | Ethereum | `0x243c9be13faba09f945ccc565547293337da0ad7` | [Etherscan](https://etherscan.io/token/0x243c9be13faba09f945ccc565547293337da0ad7) |
+| \$TRUF bridge, node name `eth_truf` | Ethereum | `0x5E4d32D5072A2cF94E4A20CD715E1aa76Cd52e43` | [Etherscan](https://etherscan.io/address/0x5E4d32D5072A2cF94E4A20CD715E1aa76Cd52e43), [node code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/erc20-bridge/000-extension.prod.sql#L21-L28) |
+| USDC bridge, node name `eth_usdc` | Ethereum | `0x67f087bC88E36721919A4531b83C62C5022Ca810` | [Etherscan](https://etherscan.io/address/0x67f087bC88E36721919A4531b83C62C5022Ca810), [node code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/erc20-bridge/000-extension.prod.sql#L30-L37) |
+| USDC token held by the USDC bridge (6 decimals) | Ethereum | `0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48` | [Etherscan](https://etherscan.io/token/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48) |
+
+### Testnet
+
+| Fact | Chain | Address | Source |
+|---|---|---|---|
+| Test token TT (18 decimals) | Hoodi | `0x263ce78fef26600e4e428cebc91c2a52484b4fbf` | [Hoodi Etherscan](https://hoodi.etherscan.io/token/0x263ce78fef26600e4e428cebc91c2a52484b4fbf) |
+| TT bridge, node name `hoodi_tt` | Hoodi | `0x878d6aaeb6e746033f50b8dc268d54b4631554e7` | [Hoodi Etherscan](https://hoodi.etherscan.io/address/0x878d6aaeb6e746033f50b8dc268d54b4631554e7), [node code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/erc20-bridge/000-extension.sql#L22-L31) |
+| Test token TT2 (18 decimals) | Hoodi | `0x1591DeAa21710E0BA6CC1b15F49620C9F65B2dEd` | [Hoodi Etherscan](https://hoodi.etherscan.io/token/0x1591DeAa21710E0BA6CC1b15F49620C9F65B2dEd) |
+| TT2 bridge, node name `hoodi_tt2` | Hoodi | `0x80D9B3b6941367917816d36748C88B303f7F1415` | [Hoodi Etherscan](https://hoodi.etherscan.io/address/0x80D9B3b6941367917816d36748C88B303f7F1415), [node code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/erc20-bridge/000-extension.sql#L33-L41) |
+
+## Markets
+
+| Fact | Value | Source |
+|---|---|---|
+| What a market is | A yes or no question about a data stream, with a settle time. Traders hold YES shares or NO shares. After the settle time, a signed attestation of the stream decides the outcome. | [settle_market](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2702-L2722) |
+| Price range | Whole cents from 1 to 99 (\$0.01 to \$0.99) | [Mainnet buy order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L273-L278) |
+| Largest single order | 1,000,000,000 shares | [Mainnet buy order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L283-L289) |
+| Share value | One YES share plus one NO share is backed by \$1.00 of collateral. A winning share is worth \$1.00 and redeems at \$0.98 after the fee. A losing share pays nothing. | [Mainnet split order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L503-L510), [settlement payout](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L375-L383) |
+| Collateral accepted on mainnet | USDC (`eth_usdc`) or \$TRUF (`eth_truf`). Each market uses one, set when it is created. | [Mainnet bridge check](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L17-L28) |
+| What "\$1.00" means per collateral | 1 USDC on a USDC market. 1 \$TRUF on a \$TRUF market. | [Mainnet units per dollar](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L30-L38) |
+| Market creation fee | 2 \$TRUF, paid to the block leader, whatever the market's collateral | [Mainnet create_market](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L165-L193) |
+| Order types | Buy, sell, and split. A split locks \$1.00 per pair, mints one YES and one NO share, keeps the YES share and lists the NO share for sale at 100 minus your YES price. | [Mainnet split order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L586-L627) |
+| How orders match | Three ways: a buy meets a sell of the same outcome; a YES buy and a NO buy whose prices sum to 100 mint a new pair; a YES sell and a NO sell whose prices sum to 100 burn a pair. Earlier orders fill first. | [Matching engine](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L510-L534) |
+| Trade price | A direct match fills at the sell price. If the buyer bid higher, the buyer gets the difference back. | [Matching engine](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L542-L553) |
+| Cancelling | An open order can be cancelled before settlement with no fee. A buy gets its locked collateral back. A sell returns its shares to your holdings. | [cancel_order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L1935-L1950) |
+| Trading cutoff | No new orders once the block time reaches the settle time | [Mainnet buy order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L314-L317) |
+| Who can settle | Anyone, once the settle time has passed and a signed attestation exists | [settle_market](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2702-L2706) |
+| Which attestation counts | The earliest signed attestation taken at or after the settle time. One taken earlier never settles the market. | [settle_market](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2863-L2891) |
+| Settlement with a winner | Each winning share is paid \$0.98. Each losing share pays nothing. Open buy orders get their locked collateral back. | [process_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L347-L383) |
+| Invalid outcome | Markets on the outcome actions (`index_change_in_range_v2`, `price_above_threshold_v2`, `price_below_threshold_v2`, `value_in_range_v2`) can resolve INVALID. Then every share, YES or NO, is paid \$0.50, open buy orders get their collateral back, no fee is taken, and the market closes with no winner. | [settle_market](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2942-L2963), [process_invalid_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/063-outcome-attestation-actions.sql#L644-L725) |
+| Collateral safety check | Settlement refuses to run if YES and NO share counts differ, or if the bridge vault holds less than all open markets on that bridge owe | [settle_market](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L2752-L2810), [mainnet vault check](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/037-order-book-validation.prod.sql#L146-L155) |
+
+## Fees and splits
+
+| Fact | Value | Source |
+|---|---|---|
+| Settlement fee | 2% of \$1.00 per winning share, so a winning share redeems at \$0.98 | [process_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L375-L383) |
+| Fee on losing shares | None. Losing shares pay nothing, so there is nothing to take a fee from. | [process_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L363-L383) |
+| Fee on an invalid market | None | [process_invalid_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/063-outcome-attestation-actions.sql#L648-L652) |
+| Liquidity providers' share | 75% of the fee, plus any rounding remainder from the other two shares | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L126-L129), [test](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/tests/streams/order_book/fee_distribution_test.go#L207-L209) |
+| Data provider's share | 12.5% of the fee, paid to the provider of the market's data stream | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L148-L179) |
+| Validators' share | 12.5% of the fee, split evenly among active validators. Each validator's amount is rounded to the nearest base unit, halves up, and the first validator in public key order takes the difference, up or down, so the total stays 12.5%. | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L181-L241), [validator order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_utils/precompiles.go#L218-L221) |
+| When fees are paid | In the same transaction that settles the market | [process_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L397-L409) |
+
+In formulas, with $F$ the total fee of a market:
+
+$$
+\text{infra} = \operatorname{round}\left( \frac{12.5\,F}{100} \right), \qquad
+\text{LP share} = F - 2 \times \text{infra}
+$$
+
+The data provider gets $\text{infra}$, and the validators share another $\text{infra}$. Amounts are in the token's base units, and $\operatorname{round}$ rounds to the nearest unit with halves up ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L126-L129)). On both mainnet tokens the fee per winning share divides by 8, so this split is always exact.
+
+
+## Network fees
+
+These fees are flat amounts in \$TRUF, taken from the caller's \$TRUF balance on the network and transferred to the leader of the block that includes the transaction. They do not go to a protocol vault: there is none. Every caller pays them; no role is exempt. Testnet charges the same amounts in its fee token, TT (bridge `hoodi_tt`).
+
+| Action | Fee | Charged | Mainnet source | Testnet source |
+|---|---|---|---|---|
+| `create_streams` | 100 \$TRUF | Per stream created | [001-common-actions.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/001-common-actions.prod.sql#L46-L60) | [001-common-actions.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/001-common-actions.sql#L99-L113) |
+| `insert_records` | 1 \$TRUF | Per transaction. A transaction carries at most 10 records. | [003-primitive-insertion.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/003-primitive-insertion.prod.sql#L67-L80), [10 record limit](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/003-primitive-insertion.prod.sql#L41-L43) | [003-primitive-insertion.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/003-primitive-insertion.sql#L74-L87) |
+| `insert_taxonomy` | 10 \$TRUF | Per child stream attached | [004-composed-taxonomy.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/004-composed-taxonomy.prod.sql#L64-L78) | [004-composed-taxonomy.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/004-composed-taxonomy.sql#L56-L70) |
+| `request_attestation` | 40 \$TRUF | Per request | [024-attestation-actions.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.prod.sql#L52-L74) | [024-attestation-actions.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.sql#L49-L71) |
+| `create_market` | 2 \$TRUF | Per market, whatever its collateral | [032-order-book-actions.prod.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L171-L193) | [032-order-book-actions.sql](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.sql#L262-L286) |
+
+Requesting an attestation is for using a stream value in a contract on another chain, such as an EVM chain. The [evm-contracts](https://github.com/trufnetwork/evm-contracts) repository has a Solidity library that verifies attestations and an example consumer contract. Markets on TRUF.NETWORK are attested and settled by the network automatically, so traders do not request attestations.
+
+## Liquidity reward rules
+
+### Sampling
+
+| Fact | Value | Source |
+|---|---|---|
+| Sampling interval | Every 50 blocks, on blocks whose height is a multiple of 50 | [Config default](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/042-lp-rewards-config.sql#L32-L45), [block check](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_lp_rewards/tn_lp_rewards.go#L171-L182) |
+| Markets per sampling run | Up to 1000 open markets, lowest market ID first | [Config default](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/042-lp-rewards-config.sql#L32-L45), [batch sampler](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L334-L354) |
+| Final sample | One more sample at settlement, taken before the book is cleared | [process_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L397-L399) |
+| Who runs sampling | Every node, at the end of the block, as part of consensus. No one sends a transaction. | [End-block hook](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_lp_rewards/tn_lp_rewards.go#L83-L87) |
+| Measured block time on mainnet | Block time varies, so 50 blocks takes roughly 8 to 11 minutes. Measured averages: about 10.8 minutes per 50 blocks over blocks 3,210,000 to 3,387,000, and about 8.1 minutes over blocks 3,360,000 to 3,387,000. | Measured on 2026-12-17 from the timestamps of blocks 3,210,000, 3,360,000 and 3,387,000, read from a mainnet node with the `chain.block` RPC call |
+
+### Midpoint and spread
+
+| Fact | Value | Source |
+|---|---|---|
+| Midpoint | $\text{mid} = \left\lfloor \frac{\text{lowest YES sell} + \text{highest YES bid}}{2} \right\rfloor$, in cents. Only YES orders count. | [sample_lp_rewards](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L124-L152) |
+| No sample | If the market has no YES bid or no YES sell, nothing is recorded for that block | [sample_lp_rewards](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L134-L152) |
+| Spread, distance under 30 | 5 cents | [sample_lp_rewards](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L159-L170) |
+| Spread, distance 30 to 59 | 4 cents | [sample_lp_rewards](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L159-L170) |
+| Spread, distance 60 to 79 | 3 cents | [sample_lp_rewards](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L159-L170) |
+| Distance 80 or more | No rewards for that block | [sample_lp_rewards](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L159-L170) |
+
+The distance is $\lvert \text{mid} - (100 - \text{mid}) \rvert$, how far the YES and NO midpoints sit apart.
+
+### Eligible orders and scores
+
+On the node, buy orders are stored with a negative price, sell orders with a positive price, and shares you simply hold with price 0. In plain terms, the pairing rule below means: a sell order on one outcome at price $s$, matched with a buy order on the other outcome at $100 - s$.
+
+| Fact | Value | Source |
+|---|---|---|
+| Eligible pair | One participant, opposite outcomes, equal amounts: a sell on one outcome at $s$ cents and a buy on the other outcome at $100 - s$ cents. Held shares never count. | [Pair join](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L221-L227) |
+| Price window | Both legs must sit strictly inside the spread: the YES leg's price strictly between $\text{mid} - \text{spread}$ and $\text{mid} + \text{spread}$, and the NO leg's price strictly between $(100 - \text{mid}) - \text{spread}$ and $(100 - \text{mid}) + \text{spread}$ | [Pair filter](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L228-L240) |
+| Pair score | $\text{amount} \times \left( \frac{\text{spread} - d_{\min}}{\text{spread}} \right)^2$, where $d_{\min}$ is the smaller of the two legs' distances from their midpoints | [Scoring](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L260-L290) |
+| Participant score | The smaller of two sums: pairs whose sell leg is YES, and pairs whose sell leg is NO. You need both sides to score above zero. | [Scoring](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L174-L188) |
+| Reward percent per block | Your score divided by the total of all scores, times 100, stored with two decimals (`NUMERIC(5,2)`) | [Reward percent](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L313-L318), [table](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L49-L58) |
+
+### Payout
+
+At settlement, with $B$ the number of distinct sampled blocks for the market and $r_{i,b}$ participant $i$'s reward percent at block $b$:
+
+$$
+\text{LP}_i = \operatorname{round}\left( \frac{\text{LP share} \times \sum_b r_{i,b}}{100 \times B} \right)
+$$
+
+| Fact | Value | Source |
+|---|---|---|
+| Payout formula | As above, rounded to the nearest base unit, halves up | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L131-L134), [payout lines](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L256-L270) |
+| Blocks with no eligible liquidity | Count toward nothing. $B$ only counts blocks where at least one participant scored. | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L134) |
+| Rounding remainder | The difference between the LP share and the sum of the rounded payouts, usually a few base units and possibly negative. It is added to the lowest participant ID among everyone with a sample row for the market, including rows with a 0.00 share. | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L247-L271) |
+| Paid in | The market's collateral, released from the bridge vault in the settlement transaction | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L295-L299) |
+| Invalid markets | All reward samples for the market are deleted, and no fee exists to share | [process_invalid_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/063-outcome-attestation-actions.sql#L719-L720) |
+
+## SDK versions
+
+| SDK | Latest release | Source |
+|---|---|---|
+| JavaScript and TypeScript, [@trufnetwork/sdk-js](https://github.com/trufnetwork/sdk-js) | 0.7.21 | [npm](https://www.npmjs.com/package/@trufnetwork/sdk-js), [GitHub release](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.21) |
+| Go, [sdk-go](https://github.com/trufnetwork/sdk-go) | v0.7.10 | [GitHub release](https://github.com/trufnetwork/sdk-go/releases/tag/v0.7.10) |
+| Python, [sdk-py](https://github.com/trufnetwork/sdk-py) | v0.7.14 | [GitHub release](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.14) |
+
+The Python SDK is installed from its [GitHub releases or the repository](https://github.com/trufnetwork/sdk-py/blob/2859d81865dc4ac63b4b4d12ddb728173fcdbd70/README.md#L26-L41). It is not on PyPI.
+
+## Live reward config
+
+| Fact | Value | Source |
+|---|---|---|
+| `get_lp_rewards_config` on mainnet | enabled `true`, 50 blocks, 1000 markets. Read live on 2026-12-17. | [Action and default](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/042-lp-rewards-config.sql#L57-L70) |
+| `get_lp_rewards_config` on testnet | enabled `true`, 50 blocks, 1000 markets. Read live on 2026-12-17. | [Action and default](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/042-lp-rewards-config.sql#L57-L70) |
+| Who can change it | Only holders of the `network_writer` role. Markets per run is capped at 1000. | [update_lp_rewards_config](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/042-lp-rewards-config.sql#L83-L113) |
+| How fast a change takes effect | Nodes reload the config every 100 blocks by default | [Config reload](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_lp_rewards/tn_lp_rewards.go#L59-L66) |
+
+You can read the config yourself by calling the public view action `get_lp_rewards_config` through any SDK, against your own node.

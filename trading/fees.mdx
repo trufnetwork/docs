@@ -1,0 +1,62 @@
+---
+title: "Fees"
+description: "The 2% settlement fee on winning shares, how it is split between liquidity providers, the data provider and validators, and the other fees a trader can meet."
+---
+
+## The settlement fee
+
+The order book charges nothing to place, match, change or cancel an order. It takes one fee, at settlement: **2% of \$1.00 per winning share** ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L375-L383)).
+
+- A winning share is redeemed for 0.98 units of collateral instead of 1.00.
+- Losing shares pay nothing, so they carry no fee.
+- Open buy orders are refunded in full, with no fee.
+- INVALID markets take no fee at all ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/063-outcome-attestation-actions.sql#L648-L652)).
+
+Because every share pair is backed by exactly one unit of collateral, the number of winning shares equals the number of pairs left at settlement. The fee therefore depends on open interest at settlement, not on how much was traded.
+
+## How the fee is split
+
+The fee is shared out in the settlement transaction itself ([mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L106-L311)). With $F$ the market's total fee in the token's smallest units:
+
+$$
+\text{infra} = \operatorname{round}\left( \frac{125 \times F}{1000} \right)
+\qquad
+\text{LP share} = F - 2 \times \text{infra}
+$$
+
+| Receiver | Share | Paid how | Source |
+|---|---|---|---|
+| Liquidity providers | 75%, plus any rounding left over | Pro rata to their reward samples. See [Calculation](/rewards/calculation). | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L126-L129) |
+| Data provider | 12.5% | To the provider named in the market's query, that is, the owner of the stream the market is about | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L148-L179) |
+| Validators | 12.5% | Split evenly among active validators. Each amount is rounded to the nearest base unit, halves up, and the first validator in public key order takes the difference, up or down. | [code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L181-L241) |
+
+All three are paid in the market's collateral token, released from the bridge vault to the receiver's balance on that bridge.
+
+The split is checked by the node's own tests ([fee_distribution_test.go](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/tests/streams/order_book/fee_distribution_test.go#L207-L209)).
+
+## Worked example
+
+A USDC market settles with 1,000 winning shares. USDC has 6 decimals, so 1 USDC is 1,000,000 base units.
+
+| Step | Calculation | Result |
+|---|---|---|
+| Fee | $1000 \times 1{,}000{,}000 \times 2 / 100$ | 20,000,000 units (20 USDC) |
+| Winners receive | $1000 \times 1{,}000{,}000 \times 98 / 100$ | 980,000,000 units (980 USDC) |
+| Data provider | $125 \times 20{,}000{,}000 / 1000$ | 2,500,000 units (2.50 USDC) |
+| Validators, in total | same as the data provider | 2,500,000 units (2.50 USDC) |
+| Liquidity providers | $20{,}000{,}000 - 2 \times 2{,}500{,}000$ | 15,000,000 units (15 USDC) |
+
+Here $\operatorname{round}$ means the nearest base unit, with halves rounded up. On both mainnet tokens the fee per share is a whole number of base units that divides by 8 (20,000 units for USDC, 2 × 10<sup>16</sup> for \$TRUF), so the 75/12.5/12.5 split comes out exact. Rounding only happens later, to the nearest base unit: when the validators' share is divided among validators, and when the liquidity providers' share is divided among providers.
+
+A real market, checked against the chain: see [Calculation](/rewards/calculation#example-2-a-real-mainnet-market).
+
+## Other fees
+
+These are not order-book fees, but a trader or market creator can meet them. They are flat network fees in \$TRUF, paid to the leader of the block that includes the transaction. The full list, with publishing fees, is in the [network fees table](/reference/fact-sheet#network-fees).
+
+| Fee | Amount | Who pays | Source |
+|---|---|---|---|
+| Market creation | 2 \$TRUF | Whoever creates the market | [mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L165-L193) |
+| Attestation request | 40 \$TRUF | Whoever calls `request_attestation`. Requests are for using a stream value in a contract on another chain, such as an EVM chain. Markets are attested by the network automatically, so traders never pay this. See [Settlement](/trading/settlement#2-the-network-attests-the-market). | [mainnet code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/024-attestation-actions.prod.sql#L52-L74) |
+
+Bridging tokens in and out of TRUF.NETWORK is a separate step with its own terms. See the [bridge](https://token.truf.network/bridge).

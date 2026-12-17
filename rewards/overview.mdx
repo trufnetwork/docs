@@ -1,0 +1,79 @@
+---
+title: "Overview"
+description: "What earns liquidity rewards on TRUF.NETWORK markets, what does not, and a checklist for providers."
+---
+
+Liquidity providers earn 75% of each market's [settlement fee](/trading/fees). To earn it, you keep matched, two-sided orders close to the market's midpoint while the market is open. The network checks the book on its own, at regular blocks, and pays out once the market settles.
+
+The exact math is on [Calculation](/rewards/calculation). You can try your own numbers in the [Calculator](/rewards/calculator).
+
+## How you are measured
+
+- **Samples.** Every 50 blocks, every node looks at the order book of each open market and records each provider's share of that moment's qualifying liquidity. One more sample is taken at settlement, just before the book is cleared ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_lp_rewards/tn_lp_rewards.go#L171-L182), [final sample](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L397-L399)). 50 blocks takes roughly 8 to 11 minutes on mainnet; it varies with block time ([measurements](/reference/fact-sheet#sampling)). Orders that only rest between two samples earn nothing.
+- **Midpoint.** The midpoint is halfway between the best YES bid and the lowest YES ask, rounded down to a whole cent. If either side is empty, nobody earns in that sample ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L124-L152)).
+- **Spread.** The allowed distance from the midpoint shrinks as the market becomes more certain: 5 cents near 50, then 4, then 3. When the midpoint is 10 cents or less, or 90 cents or more, nobody earns ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L156-L170)).
+- **Payout.** At settlement, your share of each sample is added up and divided by the number of samples in which anyone qualified. That fraction of the providers' 75% is paid to you in the market's collateral ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L247-L300)).
+
+| Midpoint (cents) | Spread | Your orders must be within |
+|---|---|---|
+| 36 to 64 | 5 cents | 4 cents of the midpoint |
+| 21 to 35, or 65 to 79 | 4 cents | 3 cents of the midpoint |
+| 11 to 20, or 80 to 89 | 3 cents | 2 cents of the midpoint |
+| 10 or less, or 90 or more | none | Not eligible |
+
+## What a qualifying pair is
+
+The network does not reward single orders. It rewards **pairs**: one sell order and one buy order of yours, on opposite outcomes, of the same size, whose prices add up to 100 ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L221-L240)).
+
+There is no minimum order size. Any pair that meets these rules scores, in proportion to its size. A market's `min_order_size` field is stored but not enforced.
+
+There are two kinds, and **you need both**, because your score is the smaller of the two totals ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L174-L188)):
+
+| Kind | Sell leg | Buy leg | What it amounts to |
+|---|---|---|---|
+| Sell YES pair | Sell YES at $s$ | Buy NO at $100 - s$ | An offer to go short YES at $s$ |
+| Sell NO pair | Sell NO at $t$ | Buy YES at $100 - t$ | An offer to go long YES at $100 - t$ |
+
+Both legs of a pair must sit strictly inside the spread around their outcome's midpoint. A pair that is closer to the midpoint scores more: the score falls with the square of the distance, so a pair 1 cent from a 50 cent midpoint scores 0.64 per share and a pair 4 cents away scores 0.04 per share ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L260-L290)).
+
+## What does not earn
+
+- **One-sided quotes.** Sell YES pairs without sell NO pairs, or the other way round, score zero.
+- **Unequal legs.** A sell of 100 and a buy of 90 are not a pair. The sizes are compared per price level, so adding to one leg's price level without the other breaks the pair.
+- **Single orders.** A YES bid and a YES ask on their own are not a pair. Each needs its matching order on the other outcome.
+- **Prices at or past the spread edge.** With a 5 cent spread around 50, prices 46 to 54 count. 45 and 55 do not.
+- **Shares you only hold.** Holdings have no price and never count.
+- **Markets that are too certain**, and books with no YES bid or no YES ask.
+- **INVALID markets.** No fee is taken, and their samples are deleted ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/063-outcome-attestation-actions.sql#L648-L652)).
+
+## Building the pairs
+
+One way to post both kinds at a 50 cent midpoint, 100 shares each, using the [order types](/trading/orders):
+
+| Step | Call | Result |
+|---|---|---|
+| 1 | `place_split_limit_order(q, 48, 100)` | Holds 100 YES. Lists 100 NO for sale at 52. |
+| 2 | `place_buy_order(q, TRUE, 48, 100)` | Buys YES at 48. With step 1, a sell NO pair (52 + 48). |
+| 3 | `place_sell_order(q, TRUE, 52, 100)` | Lists the 100 YES from step 1 at 52. |
+| 4 | `place_buy_order(q, FALSE, 48, 100)` | Buys NO at 48. With step 3, a sell YES pair (52 + 48). |
+
+This locks \$100 of collateral for the split and \$48 for each bid, \$196 in all (196 USDC on a USDC market). If these are the best prices, the midpoint is $\lfloor (52 + 48)/2 \rfloor = 50$, both pairs are 2 cents from it, and each scores $100 \times ((5 - 2)/5)^2 = 36$.
+
+Keep your YES ask above your YES bid. Your own orders can fill against each other, and a YES buy and NO buy that add up to exactly 100 mint a pair against each other ([matching rules](/trading/orders#matching)).
+
+<Warning>
+Rewards pay you for taking risk. If someone fills one leg of a pair, you hold a position on one side of the question, and the pair no longer scores until you rebuild it. The providers' pool of a market is 1.5% of the value of its winning shares (75% of the 2% fee), shared with every other qualifying provider.
+</Warning>
+
+## Checklist
+
+- [ ] The market is open, not past its settle time, and on a bridge you hold collateral on.
+- [ ] The book has a YES bid and a YES ask, and the midpoint is between 11 and 89 cents.
+- [ ] You have at least one sell YES pair **and** at least one sell NO pair.
+- [ ] In each pair, the buy price is exactly 100 minus the sell price, on the other outcome.
+- [ ] In each pair, the two orders are the same size at their price levels.
+- [ ] Every leg is strictly inside the spread: within 4, 3 or 2 cents of the midpoint, depending on the tier.
+- [ ] Your YES ask is above your YES bid, so your orders do not fill each other.
+- [ ] Your orders rest across sample blocks (every 50 blocks), not only between them.
+- [ ] After any fill, you rebuild the pair.
+- [ ] You re-check your pairs whenever the midpoint moves.
