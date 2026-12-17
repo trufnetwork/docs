@@ -167,7 +167,7 @@ The claims include `preset`, `exp` (when the key expires), `networks`, `namespac
 
 ### Private beta keys issued by hand
 
-Beta testers receive a key from the TRUF.NETWORK team. Ask in the [Discord community](https://discord.com/invite/5AMCBYxfW4). The key is a bearer token. Send it as shown in [Send your key](#send-your-key). Keep it in an environment variable and do not share it.
+During the private beta, the TRUF.NETWORK team issues keys to invited testers. There is no way to request one yet. The key is a bearer token. Send it as shown in [Send your key](#send-your-key). Keep it in an environment variable and do not share it.
 
 If the team issued your key for a website origin, send that origin as the `Origin` header on every request. A key tied to an origin is rejected with `401` when the header is missing or different.
 
@@ -181,7 +181,7 @@ If the team issued your key for a website origin, send that origin as the `Origi
 - The body is an empty JSON object, or an object whose only field is `preset` set to the public preset's name. Anything else is `400`.
 - The route needs no `Authorization` header.
 
-Do not send another website's origin to get a key. If you build a website that needs a key, ask to have its origin added to the allowlist.
+Do not send another website's origin to get a key.
 
 A browser call looks like this:
 
