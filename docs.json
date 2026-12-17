@@ -160,7 +160,17 @@
         "groups": [
           {
             "group": "Trufscan API v1",
-            "pages": ["api/overview", "api/authentication", "api/guides"]
+            "pages": [
+              "api/overview",
+              "api/authentication",
+              "api/networks-and-capabilities",
+              "api/responses-and-errors",
+              "api/streams",
+              "api/markets",
+              "api/participants",
+              "api/agents",
+              "api/transactions"
+            ]
           },
           {
             "group": "Reference",

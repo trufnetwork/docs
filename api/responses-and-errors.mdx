@@ -1,0 +1,373 @@
+---
+title: "Responses and errors"
+description: "The response envelope, data conventions, error codes, limits and cursor pagination of the Trufscan API v1."
+---
+
+## The envelope
+
+Every success has the same three fields:
+
+```json
+{
+  "ok": true,
+  "data": {},
+  "meta_data": {
+    "cursor": null,
+    "data_version": "v1.mainnet.health.3388177.h1s0",
+    "parts": {
+      "self": { "source": "live", "at": 3388177, "unit": "height" }
+    }
+  }
+}
+```
+
+`data` holds the resource. It is an object for one thing and an array for a list. `meta_data` is on every success, including an empty list.
+
+| Field | Meaning |
+|-------|---------|
+| `meta_data.cursor` | The cursor for the next page, or `null`. See [Pagination](#pagination). |
+| `meta_data.data_version` | An opaque version string for this answer. |
+| `meta_data.parts.self` | How fresh the data is. |
+| `meta_data.includes` | Present when you asked for `include` tokens. It says whether each one was `satisfied` or `unavailable`. |
+
+### Freshness
+
+Freshness is reported per part of the answer, not once for the whole response:
+
+- `source` is `live` when the answer came from a node, or `indexer` when it came from the indexed database.
+- `at` is a number. `unit` says what it counts: `height` for a block height, `unix_seconds` for a time.
+
+Read `unit`. Do not guess it from the size of the number. A chain read can be live while an indexer read lags, so one answer can mix both.
+
+### Joining data with include
+
+Some routes take `include` to add related data to each result, for example `include=prices` on the market list. Pass several tokens as a comma-separated list. A token a route does not accept is `400`.
+
+If an include cannot be filled, the main data is still returned. The `meta_data.parts` entry for that token is then `{"status": "unavailable", "reason": "..."}`, and `reason` is one of `namespace_unavailable`, `not_found` or `uncollected`.
+
+### Data versions
+
+Send `meta_data.data_version` back as the `data_version` query parameter to ask for that exact version. The API serves only its current version. If you pin another one, it returns `412` with the code `failed_precondition`. `latest` or no parameter always returns the current answer. The `ETag` header holds the same value.
+
+## Data conventions
+
+- **Times** in requests are Unix seconds, a `YYYY-MM-DD` date in UTC, or an RFC 3339 timestamp. Times in responses are Unix seconds.
+- **Counts** of rows, traders or fills are JSON numbers.
+- **Amounts** of tokens and collateral are decimal strings in base units. Parse them as big integers or decimals, not floats.
+- **Share quantities** are a JSON number when they fit a safe integer, and a decimal string when they do not. Handle both.
+- **Stream values** are decimal strings. A tiny value is written in plain decimal form, never in exponent form.
+- **Hex output** for wallets, hashes and providers is lowercase with no `0x` prefix. Hex input accepts an optional `0x`.
+- **Block heights** are plain integers. A market's `created_at` is a block height, not a time. Use `created_at_time` for the time.
+
+## Errors
+
+A failed request from a route that exists returns this body:
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "invalid_argument",
+    "message": "unknown network",
+    "details": { "field": "network" }
+  }
+}
+```
+
+Branch on `error.code`. The message is for people and can change. `details` is present only when it has something to say.
+
+| HTTP | Code | When | `details` |
+|------|------|------|-----------|
+| 400 | `invalid_argument` | A parameter or body is invalid | `field` |
+| 401 | `unauthenticated` | The key is missing or rejected | None |
+| 403 | `permission_denied` | The key is valid but may not do this | `lever` |
+| 404 | `not_found` | The resource does not exist | None |
+| 409 | `namespace_unavailable` | The network does not offer this namespace | `network`, `namespace` |
+| 412 | `failed_precondition` | The `data_version` you pinned is not current | `field` |
+| 429 | `resource_exhausted` | You went over a limit on your key | `lever` |
+| 500 | `internal` | The server failed. The message carries no internal detail | None |
+| 503 | `unavailable` | The answer is not ready, or a node cannot be reached | None |
+
+Two things are not errors. A list or filter that matches nothing is `200` with an empty `data`. An aggregate over nothing, such as the metrics of an unknown market, is `200` with zeros. A path that matches no route may return the plain text `404 page not found` with no JSON body, so check the status before you parse.
+
+A `503` can be retried after a short wait. Do not retry `400`, `401`, `403` or `429` without changing something.
+
+This program shows the pattern. It calls a keyed route and branches on the code. With no key set, it prints the `401` below:
+
+<CodeGroup>
+
+```bash cURL
+curl -i "https://api.trufscan.io/mainnet/v1/markets?limit=1" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+```javascript JavaScript
+const BASE = "https://api.trufscan.io/mainnet/v1";
+const key = process.env.TRUFSCAN_API_KEY; // may be unset
+async function get(path, params = {}) {
+  const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, {
+    headers: key ? { Authorization: `Bearer ${key}` } : {},
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+const { status, body } = await get("/markets", { limit: "1" });
+if (body.ok) {
+  console.log("ok", body.data.length, "market(s)");
+} else {
+  // Branch on error.code, not on the message text.
+  const { code, message, details } = body.error;
+  console.log(status, code, message, details ?? "");
+}
+```
+
+```python Python
+import os
+
+import requests
+
+KEY = os.environ.get("TRUFSCAN_API_KEY")  # may be unset
+headers = {"Authorization": f"Bearer {KEY}"} if KEY else {}
+
+res = requests.get(
+    "https://api.trufscan.io/mainnet/v1/markets",
+    params={"limit": 1},
+    headers=headers,
+    timeout=30,
+)
+body = res.json()
+if body["ok"]:
+    print("ok", len(body["data"]), "market(s)")
+else:
+    # Branch on error["code"], not on the message text.
+    err = body["error"]
+    print(res.status_code, err["code"], err["message"], err.get("details", ""))
+```
+
+```go Go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+)
+
+func main() {
+	req, err := http.NewRequest("GET", "https://api.trufscan.io/mainnet/v1/markets?limit=1", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if key := os.Getenv("TRUFSCAN_API_KEY"); key != "" { // may be unset
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	var body struct {
+		OK    bool  `json:"ok"`
+		Data  []any `json:"data"`
+		Error struct {
+			Code    string         `json:"code"`
+			Message string         `json:"message"`
+			Details map[string]any `json:"details"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		log.Fatal(err)
+	}
+	if body.OK {
+		fmt.Println("ok", len(body.Data), "market(s)")
+		return
+	}
+	// Branch on Error.Code, not on the message text.
+	fmt.Println(res.StatusCode, body.Error.Code, body.Error.Message, body.Error.Details)
+}
+```
+
+</CodeGroup>
+
+```text
+401 unauthenticated credential is missing or rejected
+```
+
+### Limits
+
+Your key carries limits. When a request goes past one, the error says which in `details.lever`:
+
+| Lever | HTTP | Meaning |
+|-------|------|---------|
+| `rate` | 429 | You are sending requests too fast. |
+| `concurrency` | 429 | Too many requests are in flight. |
+| `page_size` | 429 | `limit` is larger than your key allows, or an answer is longer than your page size. |
+| `scan_depth` | 429 | The read would examine more rows than your key allows. |
+| `history_window` | 429 | You asked for data older than your key can read. |
+| `include_breadth` | 403 | You asked for more `include` tokens than your key allows. |
+| `sort` | 403 | The sort order is not allowed on your key. |
+| `wallet_scope` | 403 | You named more wallets than your key allows. |
+| `namespace` | 403 | Your key may not use this namespace. |
+| `network` | 403 | Your key may not use this network. |
+
+The error does not include the limit's number, so branch on the code and the lever.
+
+## Pagination
+
+Lists use one scheme, an opaque cursor:
+
+1. Send `limit` for the page size. If you leave it out, you get your key's default page size.
+2. Read `meta_data.cursor` from the response.
+3. Send it back unchanged as `cursor` to get the next page.
+4. Stop when `meta_data.cursor` is `null`.
+
+Do not parse or build a cursor. A cursor only works on the route that made it. There is no `offset` parameter. Each page starts strictly after the last row of the previous page, so a row is never repeated.
+
+Some reads are windows, not lists. They take `from` and `to` and do not take a cursor. Stream records, indexes, fees and open-interest history are windows. For a window, `limit` caps the number of points. If the answer is longer than your page size, the API returns `429` with `details.lever` set to `page_size`. It never returns part of the answer.
+
+This program walks the whole list of active markets:
+
+<CodeGroup>
+
+```bash cURL
+# First page
+curl -s "https://api.trufscan.io/mainnet/v1/markets?status=active&limit=50" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+
+# Next page: copy meta_data.cursor from the response into cursor
+curl -s "https://api.trufscan.io/mainnet/v1/markets?status=active&limit=50&cursor=$CURSOR" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+```javascript JavaScript
+const BASE = "https://api.trufscan.io/mainnet/v1";
+const key = process.env.TRUFSCAN_API_KEY;
+
+async function get(path, params = {}) {
+  const res = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  const body = await res.json();
+  if (!body.ok) {
+    throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+  }
+  return body;
+}
+
+let cursor = null;
+let count = 0;
+do {
+  const params = { status: "active", limit: "50" };
+  if (cursor) params.cursor = cursor;
+  const body = await get("/markets", params);
+  count += body.data.length;
+  cursor = body.meta_data.cursor; // null on the last page
+} while (cursor);
+console.log(`${count} active markets`);
+```
+
+```python Python
+import json
+import os
+
+import requests
+
+BASE = "https://api.trufscan.io/mainnet/v1"
+KEY = os.environ["TRUFSCAN_API_KEY"]
+
+
+def get(path, **params):
+    res = requests.get(
+        BASE + path,
+        params=params,
+        headers={"Authorization": f"Bearer {KEY}"},
+        timeout=30,
+    )
+    body = res.json()
+    if not body["ok"]:
+        err = body["error"]
+        raise SystemExit(f"{res.status_code} {err['code']}: {err['message']}")
+    return body
+
+cursor = None
+count = 0
+while True:
+    params = {"status": "active", "limit": 50}
+    if cursor:
+        params["cursor"] = cursor
+    body = get("/markets", **params)
+    count += len(body["data"])
+    cursor = body["meta_data"]["cursor"]  # None on the last page
+    if cursor is None:
+        break
+print(f"{count} active markets")
+```
+
+```go Go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+)
+
+const base = "https://api.trufscan.io/mainnet/v1"
+
+func get(path string, params url.Values) map[string]any {
+	req, err := http.NewRequest("GET", base+path+"?"+params.Encode(), nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("TRUFSCAN_API_KEY"))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	var body map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		log.Fatal(err)
+	}
+	if body["ok"] != true {
+		e := body["error"].(map[string]any)
+		log.Fatalf("%d %v: %v", res.StatusCode, e["code"], e["message"])
+	}
+	return body
+}
+
+func printJSON(v any) {
+	out, _ := json.MarshalIndent(v, "", "  ")
+	fmt.Println(string(out))
+}
+
+func main() {
+	cursor := ""
+	count := 0
+	for {
+		params := url.Values{"status": {"active"}, "limit": {"50"}}
+		if cursor != "" {
+			params.Set("cursor", cursor)
+		}
+		body := get("/markets", params)
+		count += len(body["data"].([]any))
+		next, ok := body["meta_data"].(map[string]any)["cursor"].(string)
+		if !ok { // null on the last page
+			break
+		}
+		cursor = next
+	}
+	fmt.Printf("%d active markets\n", count)
+}
+```
+
+</CodeGroup>
+
+The cURL tab shows the two requests by hand. The other tabs loop until the cursor is `null` and print the number of markets.

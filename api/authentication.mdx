@@ -1,8 +1,147 @@
 ---
 title: "Authentication"
-description: "This page is being written."
+description: "Send your Trufscan API key as a bearer token, and learn what the API returns when a key is missing or not allowed."
 ---
 
-{/* stub: #144 */}
+The API is in private beta. Access is limited to invited testers for now.
 
-<Note>This page is being written.</Note>
+## Open routes
+
+Two routes need no key:
+
+- `GET /{network}/v1/health`
+- `GET /{network}/v1/capabilities`
+
+Every other route needs a key. Without one, the API returns `401` with the code `unauthenticated`. Readers without a key can still call these two routes, and can use the [SDKs](/sdk/overview) with a node.
+
+## Send your key
+
+Send the key in the `Authorization` header as a bearer token:
+
+```http
+Authorization: Bearer <your key>
+```
+
+The scheme is the exact word `Bearer`, then a space, then the key. Keep the key in an environment variable and read it from there:
+
+```bash
+export TRUFSCAN_API_KEY="<your key>"
+```
+
+This program calls `capabilities` with your key. The route is open, so it also works without one. A key that is wrong is rejected even here, which makes it a safe way to test a key.
+
+<CodeGroup>
+
+```bash cURL
+curl -s "https://api.trufscan.io/mainnet/v1/capabilities" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+```javascript JavaScript
+const key = process.env.TRUFSCAN_API_KEY;
+const res = await fetch("https://api.trufscan.io/mainnet/v1/capabilities", {
+  headers: { Authorization: `Bearer ${key}` },
+});
+const body = await res.json();
+if (!body.ok) {
+  throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+}
+console.log(JSON.stringify(body.data, null, 2));
+```
+
+```python Python
+import json
+import os
+
+import requests
+
+key = os.environ["TRUFSCAN_API_KEY"]
+res = requests.get(
+    "https://api.trufscan.io/mainnet/v1/capabilities",
+    headers={"Authorization": f"Bearer {key}"},
+    timeout=30,
+)
+body = res.json()
+if not body["ok"]:
+    err = body["error"]
+    raise SystemExit(f"{res.status_code} {err['code']}: {err['message']}")
+print(json.dumps(body["data"], indent=2))
+```
+
+```go Go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+)
+
+func main() {
+	req, err := http.NewRequest("GET", "https://api.trufscan.io/mainnet/v1/capabilities", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("TRUFSCAN_API_KEY"))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	var body struct {
+		OK    bool           `json:"ok"`
+		Data  map[string]any `json:"data"`
+		Error struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		log.Fatal(err)
+	}
+	if !body.OK {
+		log.Fatalf("%d %s: %s", res.StatusCode, body.Error.Code, body.Error.Message)
+	}
+	out, _ := json.MarshalIndent(body.Data, "", "  ")
+	fmt.Println(string(out))
+}
+```
+
+```javascript SDK
+import { V1Client } from "@trufnetwork/sdk-js/v1";
+
+const client = new V1Client({
+  baseUrl: "https://api.trufscan.io",
+  network: "mainnet",
+  token: process.env.TRUFSCAN_API_KEY,
+});
+
+console.log(await client.loadCapabilities());
+```
+
+</CodeGroup>
+
+A key the API rejects returns this response with status `401`:
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "unauthenticated",
+    "message": "credential is missing or rejected"
+  }
+}
+```
+
+The response also carries a `WWW-Authenticate: Bearer` header. A valid key adds two lists to the `capabilities` answer. See [Networks and capabilities](/api/networks-and-capabilities#what-your-key-adds).
+
+<Warning>
+A key is a secret. Call the API from a server or a script you control. Do not ship a key in browser code, a mobile app or a public repository.
+</Warning>
+
+## Keys and networks
+
+A key is limited to the networks and namespaces it was issued for. It also carries limits, such as page size, how far back you can read, and request rate. A key that is valid but not allowed to do what you asked returns `403`. A key that goes over a limit returns `429`. Both errors name the limit in `error.details.lever`. See [Responses and errors](/api/responses-and-errors#limits).
