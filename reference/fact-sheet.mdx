@@ -88,7 +88,6 @@ Each bridge is an escrow contract on Ethereum (mainnet) or Hoodi (testnet). The 
 | Data provider's share | 12.5% of the fee, rounded down, paid to the provider of the market's data stream | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L148-L179) |
 | Validators' share | 12.5% of the fee, rounded down, split evenly among active validators. The remainder of the even split goes to the first validator in public key order. | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L181-L241), [validator order](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/extensions/tn_utils/precompiles.go#L218-L221) |
 | When fees are paid | In the same transaction that settles the market | [process_settlement](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.sql#L397-L409) |
-| Liquidity providers' share when no provider qualified | Paid to nobody. It stays in the bridge vault. See the note below. | [Mainnet distribute_fees](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L247-L300) |
 
 In formulas, with $F$ the total fee of a market:
 
@@ -99,9 +98,6 @@ $$
 
 The data provider gets $\text{infra}$, and the validators share another $\text{infra}$.
 
-<Warning>
-If no liquidity provider was sampled for a market during its whole life, the liquidity providers' share of that market's fee is never paid out. The node only pays it when at least one sample exists ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/033-order-book-settlement.prod.sql#L247)). Fees reach their receivers by being released from the bridge vault, so an unpaid share stays in that vault ([how collateral is locked](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/032-order-book-actions.prod.sql#L560-L566)). The market's fee record shows 0 paid to liquidity providers.
-</Warning>
 
 ## Liquidity reward rules
 
