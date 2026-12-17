@@ -3,10 +3,10 @@ title: "TRUF.NETWORK Protocol Tokenomics v1.0"
 description: "The TRUF.NETWORK tokenomics white paper: fee flows, vaults, reward rules and the role of the TRUF token in the network."
 ---
 
-<Note>Version 1.0. [Download the PDF](/pdfs/TN-Whitepaper.pdf).</Note>
+<Note>Version 1.1, December 2026. [Download the PDF](/pdfs/TN-Whitepaper.pdf).</Note>
 
-<Warning title="Corrections as of December 17, 2026">
-The paper is reproduced as published. These points no longer match the network as it runs today. The [fact sheet](/reference/fact-sheet) has the current rules, each linked to its source in code.
+<Warning title="Changes in version 1.1">
+Version 1.1 (December 2026) corrects the validator descriptions in section 9.1 and the glossary: between one and three validators are generally used, and rewards are distributed by the protocol rules. The rest of the text is as published in version 1.0. These points no longer match the network as it runs today. The [fact sheet](/reference/fact-sheet) has the current rules, each linked to its source in code.
 
 - **Collateral.** The paper names USDC and OMUSD. Mainnet markets accept USDC and \$TRUF. OMUSD is not supported.
 - **Losing positions (section 7).** Shares on the losing outcome pay nothing at settlement. Collateral is not returned 1:1.
@@ -173,7 +173,7 @@ TN: TRUF.NETWORK blockchain network, rules, and connected machines running the n
 
 Trader: participant that uses collateral token to place orders within an order book.
 
-Validator / validator node: node that participates in block-creation consensus. Validator nodes receive protocol rewards. A minimum number (generally 3) validator nodes are required to be active in order for blocks to be produced and the network to be considered to be in a “healthy” state.
+Validator / validator node: node that participates in block-creation consensus. Validator nodes receive protocol rewards. Between one and three validator nodes are generally used to produce blocks.
 
 Vault: an address on TN that is unspendable using a private key. Any user can send funds to a vault, but funds may only be spent from out of a vault as a result of protocol actions when following the protocol rules built into the TN node software.
 
@@ -466,7 +466,7 @@ The primary recipient(s) of rewards on TN is the participant(s) in control of th
 ### 9.1. Proof of Authority (PoA)
 
 - This is the current consensus mechanism on TRUF.NETWORK.
-- A single entity (Laguna) has total and complete control of the operation of validator nodes and the distribution of associated rewards.
+- A single entity (Laguna) operates the validator nodes. The associated rewards are distributed by the protocol rules.
 - That entity sets whatever business arrangements it desires and can distribute income as it sees fit.
 - It has the absolute lowest overhead for block production and is therefore the highest throughput (transactions per second) possible out of all mechanisms.
 

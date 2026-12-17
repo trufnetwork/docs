@@ -3,9 +3,9 @@ title: "TRUF.NETWORK: Decentralized Database for Prediction Markets with Proof o
 description: "The TRUF.NETWORK protocol white paper: a replicated SQL ledger for source-of-truth data and validator-signed attestations."
 ---
 
-<Note>Version 1.0, August 2025. [Download the PDF](/pdfs/whitepaper.pdf).</Note>
+<Note>Version 1.1, December 2026. [Download the PDF](/pdfs/whitepaper.pdf).
 
-{/* corrections */}
+Changed from version 1.0 (August 2025): the number of validators used to produce blocks.</Note>
 
 TRUF.NETWORK Team
 truf@truf.network
@@ -33,7 +33,7 @@ The system we propose meets several criteria that enable its ubiquitous use in D
 
 ### 2.1 Overview
 
-The system uses a leader-based proof-of-stake (or proof-of-authority) blockchain consensus model. In order for the network to generate and propagate blocks, at least three nodes must be assigned as validators. Nodes connect to the network in a permissionless manner. Nodes that are authorized to do so may create stored procedures, database queries that may be accessed and run by any node. Any node may broadcast a transaction executing a stored procedure and, if the stored procedure changes the state of the relational database, that change will be reflected across all nodes. Any node may broadcast a transaction requesting that validator nodes publish and cryptographically sign the result of a stored procedure. This result is stored in the replicated database and is accessible to all nodes. Though not complex in scope, this process allows nodes to generate a fundamentally infinite number of data permutations by changing the arguments supplied to the available stored procedures and by authorized nodes increasing the number and variety of stored procedures available to all nodes.
+The system uses a leader-based proof-of-stake (or proof-of-authority) blockchain consensus model. Between one and three nodes are generally used as validators to generate and propagate blocks. Nodes connect to the network in a permissionless manner. Nodes that are authorized to do so may create stored procedures, database queries that may be accessed and run by any node. Any node may broadcast a transaction executing a stored procedure and, if the stored procedure changes the state of the relational database, that change will be reflected across all nodes. Any node may broadcast a transaction requesting that validator nodes publish and cryptographically sign the result of a stored procedure. This result is stored in the replicated database and is accessible to all nodes. Though not complex in scope, this process allows nodes to generate a fundamentally infinite number of data permutations by changing the arguments supplied to the available stored procedures and by authorized nodes increasing the number and variety of stored procedures available to all nodes.
 
 ### 2.2 Data Standardization
 
