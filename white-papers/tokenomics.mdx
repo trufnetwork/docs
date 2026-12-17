@@ -11,7 +11,7 @@ Version 1.1 (December 2026) corrects the validator descriptions in section 9.1 a
 - **Collateral.** The paper names USDC and OMUSD. Mainnet markets accept USDC and \$TRUF. OMUSD is not supported.
 - **Losing positions (section 7).** Shares on the losing outcome pay nothing at settlement. Collateral is not returned 1:1.
 - **Settlement fee routing.** The 2% fee is paid out directly when a market settles: 75% to liquidity providers, 12.5% to the data provider and 12.5% to validators. No protocol vault holds it in between. The shares are the same as the paper's 75% and 25% split, with the 25% divided equally.
-- **Market creation fee.** Creating a market costs 2 \$TRUF, paid to the validator that produced the block, not to a protocol vault.
+- **Network fees.** There is no protocol vault. Each \$TRUF fee is flat and paid to the validator that produced the block: 100 per stream created, 1 per insert transaction, 10 per taxonomy child, 40 per attestation, 2 per market. Data providers earn their 12.5% share of settlement fees, not a share of these fees.
 </Warning>
 
 ## PURPOSE
