@@ -354,7 +354,8 @@ func main() {
 ## Errors specific to streams
 
 - `records`, `index`, `index-change` and `first-record` return `404` with the code `not_found` when the stream does not exist or cannot be read. The two cases look the same.
-- A stream with no type is `404` on the entity, taxonomy and access routes.
+- A stream with no type is `404` on the entity, taxonomy and access routes. The example stream above is one of these. Its records, index and first record still read, but its entity, taxonomy and access routes return `404`.
+- `index-change` is not available to a key with a limited history window, whatever `from` you send. It returns `429` with `details.lever` set to `history_window`.
 - A value of `from` older than your key's history window is `429` with `details.lever` set to `history_window`.
 - `503` means the node did not answer in time. Retry after a short wait.
 

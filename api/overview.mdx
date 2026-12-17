@@ -6,7 +6,7 @@ description: "Read TRUF.NETWORK data and prepare transactions over HTTPS with th
 The Trufscan API v1 is an HTTPS API for [TRUF.NETWORK](https://truf.network). It returns JSON. You can read chain data, stream values, prediction markets, wallet activity and agent wallets without running a node.
 
 <Warning>
-The API is in private beta. Access is limited to invited testers for now. `health` and `capabilities` are open to everyone. Every other route needs a key, and it returns `401` without one. If you do not have a key, you can still use the [SDKs](/sdk/overview) with a node.
+The API is in private beta. Testers get a key issued by hand. `health`, `capabilities` and the [credential routes](/api/authentication#get-a-key) need no key. Every other route needs one, and returns `401` without it. If you do not have a key, you can still use the [SDKs](/sdk/overview) with a node.
 </Warning>
 
 ## Base URL
@@ -32,6 +32,7 @@ Routes are grouped into namespaces. A network offers some of them, and `GET /{ne
 | `agents` | Agent rules and agent wallets | Yes | Live | [Agents](/api/agents) |
 | `chain` | Blocks, transactions, counts and fees | Yes | Live | [Reference](/api-reference/chain/list-blocks) |
 | `bridge` | Transfers, balances and withdrawal proofs | Yes | Live | [Reference](/api-reference/bridge/wallet-balance-on-a-bridge) |
+| `credentials` | Mint a key, price and redeem a paid key, and publish verification keys | No | Live, except paid keys | [Authentication](/api/authentication#get-a-key) |
 | `metadata` | Stream listing, search and categories | Yes | Coming soon | None yet |
 | `tx` | Prepare, broadcast and track transactions | Yes | Coming soon | [Transactions](/api/transactions) |
 
@@ -211,7 +212,7 @@ The examples in this guide share a few conventions:
 - JavaScript needs Node 18 or later and a file that ends in `.mjs`.
 - Python uses [requests](https://pypi.org/project/requests/), which the setup above installs.
 - Go uses only the standard library.
-- Programs that need a key read it from the `TRUFSCAN_API_KEY` environment variable. Set it in your shell and never put a key in source code. The key is in private beta, so you can read the examples that use one but cannot run them without an invitation.
+- Programs that need a key read it from the `TRUFSCAN_API_KEY` environment variable. Set it in your shell and never put a key in source code. During the private beta you can read the examples that use a key, but you cannot run them until you have one. See [Authentication](/api/authentication#get-a-key).
 - Tabs titled SDK use the [sdk-js](https://github.com/trufnetwork/sdk-js) v1 client. Install it with `npm install @trufnetwork/sdk-js` in the folder that holds your `.mjs` file, after the JavaScript setup above.
 
 ## Next steps

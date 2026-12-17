@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -26,7 +27,8 @@ FACT_SHEET = ROOT / "reference" / "fact-sheet.mdx"
 SPEC = ROOT / "api" / "openapi.json"
 API_BASE = "https://api.trufscan.io"
 LIVE_TAG = "Live"
-ALWAYS_LIVE = {"capabilities"}
+ALWAYS_LIVE = {"capabilities", "credentials"}
+PAYMENT_ROUTES = ("/credentials/quote", "/credentials/redemptions")
 SDKS = {
     "sdk-js": {"npm": "@trufnetwork/sdk-js"},
     "sdk-go": {"github": "trufnetwork/sdk-go"},
@@ -101,6 +103,17 @@ def check_labels(report):
             state = "live" if ns in live else "not live"
             report.append(f"- `{ns}` is {state} on mainnet, but the reference labels it {'Live' if shows_live else 'Coming soon'}. Rerun scripts/build-openapi.py.")
             drift = True
+    try:
+        urllib.request.urlopen(f"{API_BASE}/mainnet/v1/credentials/quote?preset=probe&days=1", timeout=30)
+        paid = True
+    except urllib.error.HTTPError as e:
+        paid = e.code != 503
+    for route in PAYMENT_ROUTES:
+        for op in spec["paths"].get(route, {}).values():
+            shows_live = op.get("x-mint", {}).get("metadata", {}).get("tag") == LIVE_TAG
+            if shows_live != paid:
+                report.append(f"- Paid credentials are {'live' if paid else 'not live'} on mainnet, but the reference labels `{route}` {'Live' if shows_live else 'Coming soon'}. Rerun scripts/build-openapi.py.")
+                drift = True
     for ns in sorted(live - set(labelled)):
         report.append(f"- `{ns}` is live on mainnet but has no endpoints in the reference.")
         drift = True

@@ -3,7 +3,7 @@
   "info": {
     "title": "Trufscan API",
     "version": "v1",
-    "description": "Read TRUF.NETWORK data and send transactions over HTTPS. Private beta: keys are issued by hand."
+    "description": "Read TRUF.NETWORK data and send transactions over HTTPS. Private beta."
   },
   "paths": {
     "/agents/rules/{id}": {
@@ -2619,6 +2619,358 @@
         "tags": [
           "Chain"
         ],
+        "x-mint": {
+          "metadata": {
+            "tag": "Live"
+          }
+        }
+      }
+    },
+    "/credentials": {
+      "post": {
+        "description": "Expands the public preset and returns a signed credential for the path network only. The route is not gated. The Origin header is required and must be on the allowlist. An empty JSON object is valid. JSON null, a key other than preset, or an empty preset is 400. A preset field other than the public preset is 400. A path network the public preset does not list is 400 and does not spend the mint budget. The response is Cache-Control no-store. No upstream is called.",
+        "summary": "Mint a public credential",
+        "parameters": [
+          {
+            "description": "Browser origin. Compared exactly with the allowlist.",
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.MintRequest"
+              }
+            }
+          },
+          "description": "Empty object, or preset set to the public preset name.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.CredentialMintResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "origin is missing or not allowlisted, the body is not one JSON object with an exact preset key, preset is empty or not the public preset, or the path network is not in the public preset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "mint budget is exhausted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Credentials"
+        ],
+        "security": [],
+        "x-mint": {
+          "metadata": {
+            "tag": "Live"
+          }
+        }
+      }
+    },
+    "/credentials/jwks": {
+      "get": {
+        "description": "Returns the public key set and kid values this process verifies with. Private keys are not included. The route is not gated. The response is Cache-Control public, max-age=60. Vary Origin is set on every v1 response, including this one when Origin is missing. No upstream is called.",
+        "summary": "Published verification keys",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.JWKSResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "network id is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Credentials"
+        ],
+        "security": [],
+        "x-mint": {
+          "metadata": {
+            "tag": "Live"
+          }
+        }
+      }
+    },
+    "/credentials/quote": {
+      "get": {
+        "description": "Returns the base-unit cost of a whole number of days for one priced preset, and a signed quote the redemption body can send back. The route is not gated. A missing or junk Authorization header is ignored. days is a canonical positive integer with no leading zero. preset must be a priced preset and must not be the public preset. The response is Cache-Control no-store and the path is not in the public cache map. The route has its own per-address budget, separate from mint and redeem, using redeem_rate_limit and redeem_window_seconds. Preset and day validation run before that budget, so an invalid query is 400 and does not spend it. Over the budget is 429 on rate. A current rate observation is reused for 60 seconds and is not reused once it is 7200 seconds old. A redemption still reads the block-time rate. A missing price file, a missing product database, or a rate that is missing, zero, stale, or an error is 503 unavailable and the body contains no zero amount. A USD quote reads no chain. stream calls get_record on TRUF.NETWORK mainnet. coingecko calls CoinGecko. The body names the current treasury, each asset action, and the priced presets. expires_at is not later than the rate observation plus 7200 seconds when a rate was read. usd_per_day is the effective per-day rate for the quoted days after any bulk discount in the price file, and each amount is the whole-purchase price of those days at that effective rate. usd_per_day is written with at least two decimal places, so a whole-dollar price reads as 2.00.",
+        "summary": "Price a credential period",
+        "parameters": [
+          {
+            "description": "Priced preset name. The public preset is rejected.",
+            "name": "preset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whole days. A canonical positive integer, with no leading zero.",
+            "name": "days",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.QuoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "preset or days is missing or invalid, or an unknown query parameter was sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "quote budget is exhausted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "prices, the product database, or the rate are unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Credentials"
+        ],
+        "security": [],
+        "x-mint": {
+          "metadata": {
+            "tag": "Coming soon"
+          }
+        }
+      }
+    },
+    "/credentials/redemptions": {
+      "post": {
+        "description": "Verifies a payment transaction and returns a signed credential. The route is not gated. A missing or junk Authorization header is ignored. signature is the payer personal_sign over the network, the transaction hash, and the preset, and it must recover to the payment sender. The recovery id is 0, 1, 27, or 28. The same check is required before a stored credential is returned. The same transaction hash returns the stored credential and expiry and does not read the chain again. Delaying the call does not extend the period. A period that has already elapsed still returns 200 with that credential. Payments are stacked in block order, including one redeemed before an earlier payment, and a gap between payments is not credited. The ceiling caps this payment. Time already stacked may sit further out, so an early renewal does not burn the remainder. A quote credits its days when the payment block is inside the quote and the block-time rate and the payment's proportional duration are both inside the configured tolerance. A smaller payment stays proportional. A larger payment keeps the extra time, then the ceiling caps this payment. A tier whose price file entry carries a discount schedule credits whole days, never fewer than the largest whole day count in [1, ceiling_days] whose scheduled whole-purchase price the payment covers, where price(d) = d * usd_per_day * (1 - discount(d)). A USD asset does not use the quote. For the rate asset, a quote whose block-time rate is inside tolerance, with the payment's value at the quoted effective rate within tolerance of the quoted days, credits the quoted days. When the rate moved further but the payment at the quoted rate still covers the quoted price, it credits the whole days the payment buys at the quoted effective rate. A payment that buys no whole day is dust. Dust writes no row and is 400 on tx_hash. A hash the node does not have is 404 not_found. A transaction that cannot be a payment is 400 on tx_hash. A signature that does not recover to the payer is 400 on signature and does not return a credential. A short confirmation or a rate that is missing, zero, stale, or an error is 503 unavailable and writes no row. Over the redeem budget is 429 on rate. The budget key is the network, the client address, and the redeem window, so two networks do not share a count. The reader recognizes one call in the main namespace whose action is named by a price-file asset. An empty namespace is main. A call in any other namespace is not a payment. The matching asset's symbol is the payment asset. The first argument is the recipient and the second is the principal in base units, including the spellings the chain's numeric cast accepts. A native transfer is not a payment. The queried transaction hash must be the hash of the returned transaction, and that hash must be in the block. A payment that is not in a block yet, or whose confirmation is short, is 503. A price file that lists a rate asset listens. stream reads crypto.cg.v2.truflation on TRUF.NETWORK mainnet and coingecko reads CoinGecko coin truflation. An observation inside 7200 seconds on either side of the block prices it. An observation that is missing, zero, or 7200 seconds old or older fails the request, and a failure of the named source does not read the other one. A USD-only file does not call the rate source. The response is Cache-Control no-store.",
+        "summary": "Redeem a payment for a credential",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.RedeemRequest"
+              }
+            }
+          },
+          "description": "Payment hash, priced preset, payer signature, and optional signed quote.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.CredentialMintResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "body, preset, tx_hash, or signature is invalid, or the payment is below the minimum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "transaction hash is not on the node",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "redeem budget is exhausted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "prices, the product database, the chain read, the confirmation depth, or the rate are unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Credentials"
+        ],
+        "security": [],
+        "x-mint": {
+          "metadata": {
+            "tag": "Coming soon"
+          }
+        }
+      }
+    },
+    "/credentials/wallet": {
+      "post": {
+        "description": "Binds a credential to a wallet the caller proves by signature and returns a signed credential for the path network only. The route is not gated. The Origin header is required and must be on the allowlist. signature is the wallet's personal_sign over the domain trufnetwork.wallet.binding.v1, the network id, the normalized lowercase 0x wallet, and issued_at in decimal digits, and it must recover to that wallet. The recovery id is 0, 1, 27, or 28. issued_at is the unix second the client signed; one more than 300 seconds before the API clock or more than 60 seconds after it is 400 on issued_at, so a signature mints for 5 minutes. The minted credential's subject is the normalized wallet, with wallet_scope single and wallet_limit 1. The response is Cache-Control no-store. No upstream is called.",
+        "summary": "Mint a wallet-bound credential",
+        "parameters": [
+          {
+            "description": "Browser origin. Compared exactly with the allowlist.",
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.WalletMintRequest"
+              }
+            }
+          },
+          "description": "Wallet, the wallet-binding signature, and the issue time it signs.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.CredentialMintResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "origin is missing or not allowlisted, the body is not one JSON object with wallet, signature, and issued_at keys, wallet or signature is invalid, issued_at is not an integer inside the 5 minute window, or the path network is not in the public preset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "mint budget is exhausted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Credentials"
+        ],
+        "security": [],
         "x-mint": {
           "metadata": {
             "tag": "Live"

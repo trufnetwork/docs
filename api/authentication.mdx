@@ -3,7 +3,7 @@ title: "Authentication"
 description: "Send your Trufscan API key as a bearer token, and learn what the API returns when a key is missing or not allowed."
 ---
 
-The API is in private beta. Access is limited to invited testers for now.
+The API is in private beta. During the beta, testers get a key issued by hand. This page covers that key and every other way the API can issue one, from [Get a key](#get-a-key) onward. The mint and key routes are in the [Credentials reference](/api-reference/credentials/mint-a-public-credential).
 
 ## Open routes
 
@@ -12,7 +12,7 @@ Two routes need no key:
 - `GET /{network}/v1/health`
 - `GET /{network}/v1/capabilities`
 
-Every other route needs a key. Without one, the API returns `401` with the code `unauthenticated`. Readers without a key can still call these two routes, and can use the [SDKs](/sdk/overview) with a node.
+The [credential routes](#get-a-key) that issue a key and publish its verification keys need no key either. Every other route needs a key. Without one, the API returns `401` with the code `unauthenticated`. Readers without a key can still call the open routes, and can use the [SDKs](/sdk/overview) with a node.
 
 ## Send your key
 
@@ -22,7 +22,7 @@ Send the key in the `Authorization` header as a bearer token:
 Authorization: Bearer <your key>
 ```
 
-The scheme is the exact word `Bearer`, then a space, then the key. Keep the key in an environment variable and read it from there:
+The scheme is the exact word `Bearer`, then a space, then the key. A key from the [public mint](#public-mint) or the [wallet-bound mint](#wallet-bound-mint) is also tied to the website origin that minted it, so send the same `Origin` header with it. A browser does this for you. A script must set it. Keep the key in an environment variable and read it from there:
 
 ```bash
 export TRUFSCAN_API_KEY="<your key>"
@@ -147,3 +147,273 @@ A key is a secret. Call the API from a server or a script you control. Do not sh
 ## Keys and networks
 
 A key is limited to the networks and namespaces it was issued for. It also carries limits, such as page size, how far back you can read, and request rate. A key that is valid but not allowed to do what you asked returns `403`. A key that goes over a limit returns `429`. Both errors name the limit in `error.details.lever`. See [Responses and errors](/api/responses-and-errors#limits).
+
+A key is a signed token (a JWT). You can read its claims by decoding the middle part. This prints them without sending the key anywhere:
+
+```bash
+echo "$TRUFSCAN_API_KEY" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | python3 -m json.tool
+```
+
+The claims include `preset`, `exp` (when the key expires), `networks`, `namespaces`, `rate_limit`, `rate_window_seconds`, `page_size`, `scan_depth`, `history_window_seconds` and `wallet_scope`. Read them from your key instead of assuming a number, because a preset can change.
+
+## Get a key
+
+| Way | Status | Key lasts | Needs |
+|-----|--------|-----------|-------|
+| [Issued by hand](#private-beta-keys-issued-by-hand) | Live. The path for beta testers today | Set when it is issued | An invitation |
+| [Public mint](#public-mint) | Live, for websites on the allowlist | Set by the public preset | A request `Origin` on the allowlist |
+| [Wallet-bound mint](#wallet-bound-mint) | Live, for websites on the allowlist | Set by the public preset | An allowlisted `Origin` and a wallet signature |
+| [Paid key](#paid-keys-not-yet-available) | Not yet available on mainnet | Bought in whole days | A payment to the treasury and a wallet signature |
+
+### Private beta keys issued by hand
+
+During the private beta, the TRUF.NETWORK team issues keys to invited testers. There is no way to request one yet. The key is a bearer token. Send it as shown in [Send your key](#send-your-key). Keep it in an environment variable and do not share it.
+
+If the team issued your key for a website origin, send that origin as the `Origin` header on every request. A key tied to an origin is rejected with `401` when the header is missing or different.
+
+### Public mint
+
+`POST /{network}/v1/credentials` returns a key for the public preset. The public preset is the key a website uses to read public data for its visitors. It is for browser code on an allowlisted website, such as [Trufscan](https://trufscan.io). It is not a way for a script to get a key without an invitation.
+
+- The `Origin` header is required and must be on the server's allowlist. The check is an exact match. A missing or unlisted origin is `400` on `origin`.
+- The key is bound to that origin. Every later request with the key must send the same `Origin`. A browser does this on its own. Without it the API returns `401`.
+- The key is valid for the path network only.
+- The body is an empty JSON object, or an object whose only field is `preset` set to the public preset's name. Anything else is `400`.
+- The route needs no `Authorization` header.
+
+Do not send another website's origin to get a key.
+
+A browser call looks like this:
+
+```javascript
+const res = await fetch("https://api.trufscan.io/mainnet/v1/credentials", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: "{}",
+});
+const body = await res.json();
+if (!body.ok) {
+  throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+}
+const { credential, expires_at } = body.data;
+```
+
+The response:
+
+```json
+{
+  "ok": true,
+  "data": {
+    "credential": "<the key, a signed JWT>",
+    "expires_at": 1797545328
+  },
+  "meta_data": {
+    "cursor": null,
+    "data_version": "v1.api-20261029.1"
+  }
+}
+```
+
+`credential` is the key to send as the bearer token. `expires_at` is when it stops working, in Unix seconds. At the time of writing the public preset lasts one hour, so call the route again before `expires_at`. The response is never cached.
+
+The public preset allows reads of public data on mainnet only. Its claims limit request rate per IP address, page size, scan depth and how far back you can read (about 90 days of history at the time of writing), and it allows one wallet per request. Decode your key to see the current values. The `metadata` and `tx` namespaces appear in the key's `namespaces` claim, but the API does not offer them yet, so their routes return `409` with the code `namespace_unavailable`. See [Networks and capabilities](/api/networks-and-capabilities).
+
+### Wallet-bound mint
+
+`POST /{network}/v1/credentials/wallet` returns a key tied to one wallet that you prove you control. The subject of the key is the wallet's address. The key allows one wallet (`wallet_scope` is `single`), so routes that take a `wallet` reach that wallet. It has the same origin rules, lifetime and preset limits as the public mint.
+
+The body has three fields:
+
+| Field | Meaning |
+|-------|---------|
+| `wallet` | The wallet address. The `0x` prefix is optional. |
+| `issued_at` | The Unix second you signed, as a JSON integer. |
+| `signature` | The wallet's `personal_sign` signature over the message below. 65 bytes of hex, with an optional `0x`. |
+
+The wallet signs these bytes with Ethereum `personal_sign`:
+
+1. The ASCII text `trufnetwork.wallet.binding.v1`.
+2. The network id, such as `mainnet`.
+3. The wallet as a lowercase address with the `0x` prefix.
+4. `issued_at` as decimal digits.
+
+Parts 2, 3 and 4 are each written as a 4-byte big-endian length followed by the bytes. The domain text has no length in front of it.
+
+A signature is only accepted soon after it was made. At the time of writing, `issued_at` may be at most five minutes in the past and one minute in the future. Sign again for each key.
+
+This program creates a wallet in memory, signs the message and mints a key. A real application signs with the user's own wallet instead. Install [ethers](https://docs.ethers.org/v6/) v6 first with `npm install ethers`, and set `ORIGIN` to your website's origin once it is on the allowlist.
+
+```javascript
+import { Wallet, getBytes, toUtf8Bytes, concat } from "ethers";
+
+const BASE = "https://api.trufscan.io/mainnet/v1";
+const NETWORK = "mainnet";
+const ORIGIN = "https://your-site.example"; // your website's origin, once it is on the allowlist
+
+// 4-byte big-endian length, then the bytes.
+function part(bytes) {
+  const length = new Uint8Array(4);
+  new DataView(length.buffer).setUint32(0, bytes.length);
+  return concat([length, bytes]);
+}
+
+const signer = Wallet.createRandom(); // use the user's wallet in a real app
+const wallet = signer.address.toLowerCase();
+const issuedAt = Math.floor(Date.now() / 1000);
+
+// getBytes matters: signMessage signs text for a string and bytes for a Uint8Array.
+const message = getBytes(
+  concat([
+    toUtf8Bytes("trufnetwork.wallet.binding.v1"),
+    part(toUtf8Bytes(NETWORK)),
+    part(toUtf8Bytes(wallet)),
+    part(toUtf8Bytes(String(issuedAt))),
+  ]),
+);
+const signature = await signer.signMessage(message);
+
+const res = await fetch(`${BASE}/credentials/wallet`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Origin: ORIGIN },
+  body: JSON.stringify({ wallet, signature, issued_at: issuedAt }),
+});
+const body = await res.json();
+if (!body.ok) {
+  throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+}
+console.log(body.data.expires_at);
+```
+
+The `Origin` header in the program is only needed because Node does not send one. In a browser the page's origin is sent for you. The response has the same shape as the public mint.
+
+Mint errors, for both routes:
+
+| Status | Code | `details.field` | Cause |
+|--------|------|-----------------|-------|
+| 400 | `invalid_argument` | `origin` | `Origin` is missing or not on the allowlist. |
+| 400 | `invalid_argument` | `body` | The body is not one JSON object with the expected fields. |
+| 400 | `invalid_argument` | `preset` | The public mint got a `preset` other than the public preset. |
+| 400 | `invalid_argument` | `wallet` | The wallet address is invalid. |
+| 400 | `invalid_argument` | `issued_at` | `issued_at` is not an integer inside the allowed window. |
+| 400 | `invalid_argument` | `signature` | The signature is malformed, or does not recover to the wallet. |
+| 400 | `invalid_argument` | `network` | The key cannot be issued for this network. |
+| 429 | `resource_exhausted` | | You minted too many keys. `details.lever` is `rate`. Wait and retry. |
+
+The origin, network, wallet, `issued_at` and signature checks run before the rate check, so a refused request does not use up your mint allowance.
+
+### Paid keys (not yet available)
+
+<Warning>
+Paid keys are not available on mainnet yet. `GET /mainnet/v1/credentials/quote` answers `503` with the code `unavailable`. The routes and message format below are documented so you can prepare. They have not been exercised against a live payment.
+</Warning>
+
+A paid key is bought in whole days. The steps are:
+
+1. **Get a quote.** `GET /{network}/v1/credentials/quote?preset=<preset>&days=<days>`. `preset` is a priced preset and cannot be the public preset. `days` is a positive whole number with no leading zero. The route needs no key. An unknown query parameter is `400`.
+2. **Pay the treasury.** The quote names the `treasury` wallet and, in `amounts`, how much of each asset the days cost and which action to call (`action`). Send the payment as a transaction on TRUF.NETWORK from the wallet that will own the key.
+3. **Redeem the payment.** `POST /{network}/v1/credentials/redemptions` with the transaction hash, the preset, the quote and a signature from the paying wallet. It returns the key.
+
+The quote response has these fields:
+
+| Field | Meaning |
+|-------|---------|
+| `preset` | The preset you priced. |
+| `days` | The number of days priced. |
+| `usd_per_day` | The effective price per day, after any discount for the number of days. |
+| `amounts` | One entry per accepted asset, with `symbol`, `amount` in base units as a decimal string, and the `action` that pays it. |
+| `rate` | USD per whole \$TRUF. Present only when a price in \$TRUF was derived from a rate. |
+| `observed_at` | When the rate was observed, in Unix seconds. Present with `rate`. |
+| `expires_at` | When the quote stops being valid, in Unix seconds. |
+| `quote` | A signed statement of the quote. Send it back when you redeem. |
+| `treasury` | The address to pay. |
+| `priced_presets` | The presets that can be bought. |
+
+The redemption body has these fields. Unknown fields are `400`:
+
+| Field | Required | Meaning |
+|-------|----------|---------|
+| `tx_hash` | Yes | The hash of the payment, as hex. The `0x` prefix is optional. |
+| `preset` | Yes | The priced preset you paid for. |
+| `signature` | Yes | The paying wallet's `personal_sign` signature over the message below. |
+| `quote` | No | The `quote` string from the quote response. |
+
+The paying wallet signs these bytes with `personal_sign`:
+
+1. The ASCII text `trufnetwork.payment.redemption.v1`.
+2. The network id, such as `mainnet`.
+3. The 32 raw bytes of the transaction hash, not its hex text.
+4. The preset name.
+
+Parts 2, 3 and 4 are each written as a 4-byte big-endian length followed by the bytes. The signature must recover to the wallet that sent the payment, so nobody else can redeem your payment.
+
+```javascript
+import { getBytes, toUtf8Bytes, concat } from "ethers";
+
+function part(bytes) {
+  const length = new Uint8Array(4);
+  new DataView(length.buffer).setUint32(0, bytes.length);
+  return concat([length, bytes]);
+}
+
+// signer is the ethers Signer for the wallet that paid.
+async function signRedemption(signer, network, txHash, preset) {
+  const message = getBytes(
+    concat([
+      toUtf8Bytes("trufnetwork.payment.redemption.v1"),
+      part(toUtf8Bytes(network)),
+      part(getBytes(txHash)), // 32 bytes, from the 0x-prefixed hex hash
+      part(toUtf8Bytes(preset)),
+    ]),
+  );
+  return signer.signMessage(message);
+}
+```
+
+Redeem like this:
+
+```javascript
+const signature = await signRedemption(signer, "mainnet", txHash, preset);
+const res = await fetch("https://api.trufscan.io/mainnet/v1/credentials/redemptions", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ tx_hash: txHash, preset, quote, signature }),
+});
+const body = await res.json();
+if (!body.ok) {
+  throw new Error(`${res.status} ${body.error.code}: ${body.error.message}`);
+}
+console.log(body.data.credential, body.data.expires_at);
+```
+
+The response has the same shape as the mint routes. Redeeming the same transaction again returns the same key and expiry, and waiting does not extend the period. Payments stack, so a later payment extends the time. The route needs no key.
+
+Redemption and quote errors:
+
+| Status | Code | Cause |
+|--------|------|-------|
+| 400 | `invalid_argument` | The body, `preset`, `tx_hash` or `signature` is invalid, or the payment is too small to buy a whole day. |
+| 404 | `not_found` | The node does not have the transaction. |
+| 429 | `resource_exhausted` | Too many quote or redeem requests. `details.lever` is `rate`. |
+| 503 | `unavailable` | Prices are not available, or the payment is not confirmed yet. Retry later. |
+
+### Verification keys
+
+`GET /{network}/v1/credentials/jwks` publishes the public keys that verify the signature on every key the API issues. You do not need it to call the API. Use it if you want to check a key yourself. The route needs no key and its answer can be cached for a minute.
+
+```bash
+curl -s "https://api.trufscan.io/mainnet/v1/credentials/jwks"
+```
+
+```json
+{
+  "ok": true,
+  "data": {
+    "keys": [
+      { "kty": "OKP", "crv": "Ed25519", "kid": "api-20261029", "x": "<base64url public key>" }
+    ]
+  },
+  "meta_data": { "cursor": null, "data_version": "v1.api-20261029.1" }
+}
+```
+
+Each key is an Ed25519 public key. A key from the API is signed with `EdDSA`, and its header `kid` names the entry in this list. Look the `kid` up here to verify it. Fetch the list again from time to time, because the signing key can be rotated.

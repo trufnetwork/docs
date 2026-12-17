@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -21,18 +22,30 @@ API_BASE = "https://api.trufscan.io"
 V1_PREFIX = "/{network}/v1"
 # Not part of the public API: an indexing health job and the catch-all that rejects unknown networks.
 EXCLUDED = {("post", "/bridge/monitor"), ("get", "/{path}")}
-# Left out while the API is a private beta with no way to get a key.
-EXCLUDED_NAMESPACES = {"credentials"}
-# Readable without a key.
-OPEN_NAMESPACES = {"health", "capabilities"}
-# Always answers: it is how clients learn which namespaces are live.
-ALWAYS_LIVE = {"capabilities"}
+# Readable without a key. The credential routes are how a caller gets one.
+OPEN_NAMESPACES = {"health", "capabilities", "credentials"}
+# Always answer: capabilities is how clients learn which namespaces are live, and
+# credentials is not a gated namespace, so capabilities never lists it.
+ALWAYS_LIVE = {"capabilities", "credentials"}
+# Paid credentials need the payment service. Until it runs on mainnet, these
+# answer 503 unavailable and are labelled Coming soon.
+PAYMENT_ROUTES = {"/credentials/quote", "/credentials/redemptions"}
 LIVE_TAG, COMING_TAG = "Live", "Coming soon"
 
 
 def live_namespaces(network="mainnet"):
     with urllib.request.urlopen(f"{API_BASE}/{network}/v1/capabilities", timeout=30) as r:
         return set(json.load(r)["data"]["namespaces"])
+
+
+def payments_live(network="mainnet"):
+    """With payments not set up for the network, the quote route answers any
+    preset with 503 unavailable. Once they are, an unknown preset is 400."""
+    try:
+        urllib.request.urlopen(f"{API_BASE}/{network}/v1/credentials/quote?preset=probe&days=1", timeout=30)
+    except urllib.error.HTTPError as e:
+        return e.code != 503
+    return True
 
 
 def convert(swagger_path):
@@ -48,14 +61,13 @@ def convert(swagger_path):
 def main(swagger_path):
     spec = convert(swagger_path)
     live = live_namespaces()
+    paid = payments_live()
     paths = {}
     for path, ops in spec["paths"].items():
         if not path.startswith(V1_PREFIX + "/"):
             continue
         short = path[len(V1_PREFIX):]
         namespace = short.split("/")[1]
-        if namespace in EXCLUDED_NAMESPACES:
-            continue
         kept = {}
         for method, op in ops.items():
             if (method, short) in EXCLUDED:
@@ -64,7 +76,8 @@ def main(swagger_path):
             op["tags"] = [namespace.capitalize()]
             if namespace in OPEN_NAMESPACES:
                 op["security"] = []
-            op["x-mint"] = {"metadata": {"tag": LIVE_TAG if namespace in live | ALWAYS_LIVE else COMING_TAG}}
+            is_live = namespace in live | ALWAYS_LIVE and (short not in PAYMENT_ROUTES or paid)
+            op["x-mint"] = {"metadata": {"tag": LIVE_TAG if is_live else COMING_TAG}}
             kept[method] = op
         if kept:
             paths[short] = kept
@@ -72,7 +85,7 @@ def main(swagger_path):
     spec["info"] = {
         "title": "Trufscan API",
         "version": "v1",
-        "description": "Read TRUF.NETWORK data and send transactions over HTTPS. Private beta: keys are issued by hand.",
+        "description": "Read TRUF.NETWORK data and send transactions over HTTPS. Private beta.",
     }
     spec["servers"] = [{
         "url": API_BASE + "/{network}/v1",
@@ -89,7 +102,7 @@ def main(swagger_path):
         for op in ops.values():
             t = op["x-mint"]["metadata"]["tag"]
             counts[t] = counts.get(t, 0) + 1
-    print(f"wrote {OUT} with {sum(counts.values())} operations: {counts}; live namespaces: {sorted(live)}")
+    print(f"wrote {OUT} with {sum(counts.values())} operations: {counts}; live namespaces: {sorted(live)}; payments live: {paid}")
 
 
 if __name__ == "__main__":
