@@ -1,8 +1,106 @@
 ---
 title: "Overview"
-description: "This page is being written."
+description: "What the TRUF.NETWORK trading agent is, what it can and cannot do, how you stay in control, and what it costs."
 ---
 
-{/* stub: #147 */}
+The trading agent is an AI coding agent that trades on TRUF.NETWORK markets for you. You point it at the public [trading-agent](https://github.com/trufnetwork/trading-agent) repository. It installs its own copy of the network, reads the markets as a local database, and places orders from its own wallet.
 
-<Note>This page is being written.</Note>
+The agent trades under rules you set on-chain. It can place, rest and cancel orders. It cannot withdraw. Only you can.
+
+The product page is at [truf.network/agentic-trading](https://truf.network/agentic-trading). The [walkthrough](/agentic-trading/walkthrough) takes you from nothing to a running agent.
+
+## What the agent is
+
+The agent is not a hosted service or an app. It is whatever AI coding agent you already use, following instructions in a repository. The repository holds:
+
+- A runbook the agent follows, phase by phase, with a check for each phase.
+- A field manual for when something goes wrong, indexed by symptom.
+- Scripts that read markets, order books and your agent's positions straight from the database.
+- A small Go helper that creates the agent's key, creates its rule, and signs orders through the open-source SDKs.
+
+The coding agent needs three abilities: read files, run commands on your machine, and stay on task for hours. The repository lists tools that fit. Only [Claude Code](https://claude.com/claude-code) has been verified end to end. Treat the others as untested.
+
+## What it can do
+
+- Run its own TRUF.NETWORK node on your machine and read markets, order books, fills and data streams as plain SQL.
+- Explain how a market resolves, by reading the settlement code instead of a description of it.
+- Compare each price against a model of the data stream, and tell you where a price looks wrong and why.
+- Place buy orders, place sell orders, split a dollar into a YES and NO pair, and cancel orders.
+- Watch its positions and log fills, settlements and payouts.
+
+## What it cannot do
+
+- Withdraw, bridge or transfer funds. The network blocks these for the agent's key at any call depth.
+- Create markets or settle them. The rule does not allow either.
+- Change its own rule. A rule is fixed when it is created.
+- Spend more than the wallet holds. It trades with the balance you funded and nothing else.
+
+The network enforces these limits. An agent that is wrong, confused or misled still hits the same wall.
+
+## How you stay in control
+
+The agent trades from a Modular Agent Address (MAA), a wallet that two keys operate:
+
+| Key | Held by | Can do |
+|---|---|---|
+| Owner key | You, in your own account | Approve the rule, fund the wallet, withdraw, run any allowed action |
+| Agent key | A file on the machine running the agent | The actions on the rule's allow-list, nothing else |
+
+A rule is the list of actions the agent may run, plus a commission for the agent. The agent creates the rule. You read it and approve it. The wallet address is calculated from your key, the agent's key and the rule, so you can check it independently before you send anything.
+
+The trading rule allows exactly four actions: place buy order, place sell order, place split limit order, and cancel order. If a rule lists anything about withdrawing, bridging, transferring or settling, do not approve it.
+
+You can withdraw whenever you want. A withdrawal pays out the wallet's free balance, so orders that are still resting must be cancelled first. See [Stop the agent and withdraw](/agentic-trading/walkthrough#stop-the-agent-and-withdraw).
+
+For the full design, read the [Modular Agent Addresses document](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/docs/modular-agent-addresses.md) in the node repository.
+
+## What it costs
+
+| Cost | Amount |
+|---|---|
+| Placing, resting or cancelling an order | No protocol fee |
+| Settlement | A fee is taken from winning shares. See [Fees](/trading/fees) and the [fact sheet](/reference/fact-sheet). |
+| Agent commission | Zero on the rule the repository creates. You see it before you approve. |
+| Funding from Ethereum | Ethereum gas for the bridge transfer. A few cents on a quiet day. |
+| Your machine | A computer you can leave running for hours, and about 30 GB of free disk |
+| Your AI provider | Whatever your coding agent's plan or API usage costs. The first sync is a long session. |
+
+On a clean machine the setup takes about five hours, almost all of it the node downloading and catching up. The repository's author measured that on one run, so treat it as a guide.
+
+## Risks
+
+The agent cannot steal from you. It can still lose your money by trading badly.
+
+- **Bad trades.** The agent chooses the market, side, price and size of every order, up to the wallet's balance. Nothing in the rule limits that. A wrong model, a misread market or a misled agent can lose the whole balance.
+- **The agent key controls the wallet's value.** It cannot withdraw, but it can trade the balance away. Treat the key file like an owner key. Keep it out of chats, logs and shared folders. Nothing revokes an agent key once it exists. See [Change or replace the rules](/agentic-trading/walkthrough#change-or-replace-the-rules).
+- **Funding.** This is the one step where money can go to the wrong place. Check the wallet address against the one the agent derived before you send anything.
+- **A stale node leaves orders live.** Your resting orders stay on the book if the node falls behind or stops. The repository includes a doctor script for this. Run it before you rely on a status report.
+- **Resolution.** Markets settle on signed attestations of a data stream. Some markets can resolve INVALID, and a ladder of related markets can settle with two winners or none. Read [Settlement](/trading/settlement) before you size a position.
+- **Market risk.** A price is the crowd's estimate. A share that looks cheap can still lose.
+
+Start with an amount you would not miss. Five dollars is enough to watch the whole loop work.
+
+## Who it is for
+
+It suits you if you:
+
+- Are comfortable in a terminal and can do a few steps yourself, such as installing a database client with `sudo`.
+- Want to watch an agent reason over order books, fills and data streams, and keep the final say over the money.
+- Can leave a machine running for a few hours.
+
+It does not suit you if you want a hands-off product, want to trade large sums without review, or cannot run software on your own machine.
+
+If you only want to read markets or place orders from your own code, use the [SDKs](/sdk/setup) instead. To audit an agent wallet from outside, see the [agents API](/api/agents).
+
+<Note>
+Liquidity rewards have specific rules about which orders score. An agent that rests orders does not automatically earn them. Read [Liquidity rewards](/rewards/overview) before you count on any.
+</Note>
+
+<Columns cols={2}>
+  <Card title="Walkthrough" icon="list-checks" href="/agentic-trading/walkthrough">
+    From a bare machine to a funded, running agent, then how to stop it and withdraw.
+  </Card>
+  <Card title="Trading overview" icon="chart-line" href="/trading/overview">
+    How markets, orders and settlement work.
+  </Card>
+</Columns>

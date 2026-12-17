@@ -1,8 +1,422 @@
 ---
 title: "Walkthrough"
-description: "This page is being written."
+description: "Set up a TRUF.NETWORK trading agent from a bare machine: install, wallet, on-chain rules, funding, trading, and how to stop and withdraw."
 ---
 
-{/* stub: #147 */}
+This walkthrough takes you from nothing to a running trading agent. Read the [overview](/agentic-trading/overview) first if you have not. It explains what the agent can and cannot do.
 
-<Note>This page is being written.</Note>
+You do the steps below either by hand or by giving the same instructions to your coding agent. To hand it over, open your coding agent in an empty folder and say:
+
+```text
+Clone https://github.com/trufnetwork/trading-agent and follow RUNBOOK.md
+```
+
+The agent stops and asks you at three points: installing a database client that needs an admin password, approving the wallet, and funding it. Everything else it does on its own.
+
+<Warning>
+The repository's runbook targets mainnet and uses real money. Start with an amount you would not miss. Five dollars is enough.
+</Warning>
+
+## Before you start
+
+You need:
+
+- A computer you can leave running for several hours, with about 30 GB of free disk. The repository's scripts are written for Linux.
+- [Git](https://git-scm.com), [Docker](https://docs.docker.com/get-docker/), [Go](https://go.dev/dl/) and the [GitHub CLI](https://cli.github.com) (`gh`).
+- An admin password (`sudo`), to install the Postgres 16 client.
+- A coding agent that can read files, run commands and keep working for hours. Only [Claude Code](https://claude.com/claude-code) has been verified end to end.
+- An owner account at [truf.network/account](https://truf.network/account). You sign in with Google, Apple, X or an email address. A wallet is created for you.
+- A few dollars of USDC on Ethereum, plus a little ETH for the gas fee. Or USDC already in your TRUF.NETWORK account.
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/trufnetwork/trading-agent
+    cd trading-agent
+    export TN_HOME=$(pwd)
+    ```
+
+    Use an absolute path for `TN_HOME`. A relative path can resolve somewhere else when a tool changes directory.
+
+    Read `README.md`, `RUNBOOK.md` and `AGENTS.md` before you run anything. They are the instructions your agent will follow.
+  </Step>
+
+  <Step title="Check the machine">
+    ```bash
+    scripts/status.sh
+    ```
+
+    The script prints a checklist and a line such as `PHASE 1 of 7`. It is safe to run at any time, including on a bare clone. It also prints `STOP:` lines. Those are instructions for a coding agent, so you can ignore them when you run it by hand.
+
+    A bare machine shows `[--]` for each missing piece, for example `kwild not installed`. You fix those in the next steps. Run it again after each step to see the phase move forward.
+  </Step>
+
+  <Step title="Rehearse on testnet (optional)">
+    Rehearse the wallet steps on testnet before you use real money. The runbook is written for mainnet and its checks look for the mainnet chain, `tn-v2.1`. So on testnet you do the node setup from the [testnet instructions](https://github.com/trufnetwork/truf-node-operator/blob/main/configs/network/testnet-v1/README.md) and then use the helper commands in steps 8 to 10 yourself.
+
+    1. Set up a node with the `testnet-v1` genesis and bootnodes from that README. The chain ID is `testnet-v1`.
+    2. Point the helper at your testnet node:
+
+       ```bash
+       export TN_RPC=http://127.0.0.1:8484
+       ```
+
+    3. Open [truf.network/account?test=true](https://truf.network/account?test=true) for the owner side. The `test=true` setting switches the account page to testnet and its Hoodi test tokens. The [fact sheet](/reference/fact-sheet#networks-and-endpoints) lists the testnet chain and its token contracts.
+
+    Test tokens have no value. Use the rehearsal to learn the screens, the address check and the withdraw flow. When you are comfortable, repeat steps 5 to 12 on mainnet.
+
+    <Note>
+    The helper writes to whichever node answers at `TN_RPC`, or at `127.0.0.1:8484` when it is unset. Set `TN_RPC` on purpose before you run any helper command, so a rehearsal never reaches a mainnet node by accident.
+    </Note>
+  </Step>
+
+  <Step title="Install the node and the Postgres 16 client">
+    The node, `kwild`, comes from a [release](https://github.com/trufnetwork/node/releases). Resolve the newest one instead of copying a version number.
+
+    ```bash
+    V=$(gh release list --repo trufnetwork/node --limit 1 --json tagName --jq '.[0].tagName')
+    echo "installing $V"
+    gh release download "$V" --repo trufnetwork/node \
+      --pattern "tn_${V#v}_linux_amd64.tar.gz" --dir dist
+    tar -xzf "dist/tn_${V#v}_linux_amd64.tar.gz" -C dist
+    install -D dist/kwild ~/.local/bin/kwild
+    kwild version
+    ```
+
+    Add a checksum comparison against the digest GitHub lists for the asset if you want one. The archive holds only `kwild`.
+
+    `kwild` refuses to start unless `psql` and `pg_dump` are major version 16. Most current distributions ship 17 or 18, so add the PostgreSQL package repository and install the 16 client. This step needs `sudo`.
+
+    ```bash
+    sudo install -d /usr/share/postgresql-common/pgdg
+    sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+      --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    . /etc/os-release
+    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] \
+    https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+      | sudo tee /etc/apt/sources.list.d/pgdg.list
+    sudo apt-get update && sudo apt-get install -y postgresql-client-16
+    pg_dump --version && psql --version
+    ```
+
+    Both version lines must report 16.x. These commands are for Debian and Ubuntu. On another system, install the PostgreSQL 16 client with your package manager.
+  </Step>
+
+  <Step title="Start Postgres and configure the node">
+    Resolve ports first. The script keeps the Kwil defaults (5432, 8484 and 6600) when they are free and picks the next free port when they are not. It writes the result to `.tn-env`.
+
+    ```bash
+    cd "$TN_HOME"
+    scripts/ports.sh
+    PGPORT=$(grep TN_PGPORT .tn-env | cut -d= -f2)
+    docker run -d --name tn-postgres \
+      -p 127.0.0.1:$PGPORT:5432 \
+      -e POSTGRES_HOST_AUTH_METHOD=trust \
+      -v tn-pgdata:/var/lib/postgresql/data \
+      --shm-size=2gb --restart unless-stopped \
+      ghcr.io/trufnetwork/kwil-postgres:16.8-2
+    ```
+
+    Postgres needs about 15 seconds to start. Wait until it answers:
+
+    ```bash
+    for i in $(seq 1 30); do
+      psql -h 127.0.0.1 -p "$PGPORT" -U postgres -d kwild -tAc 'SELECT 1' >/dev/null 2>&1 && break
+      sleep 2
+    done
+    ```
+
+    Now create the node configuration. Clone the [node operator configs](https://github.com/trufnetwork/truf-node-operator) outside the checkout, then initialize against the mainnet genesis.
+
+    ```bash
+    TN_OPERATOR="$(dirname "$TN_HOME")/truf-node-operator"
+    git clone https://github.com/trufnetwork/truf-node-operator.git "$TN_OPERATOR"
+
+    kwild setup init \
+      --genesis "$TN_OPERATOR/configs/network/v2/genesis.json" \
+      --root "$TN_HOME/tn-node" \
+      --p2p.bootnodes "4e0b5c952be7f26698dc1898ff3696ac30e990f25891aeaf88b0285eab4663e1#ed25519@node-1.mainnet.truf.network:26656,0c830b69790eaa09315826403c2008edc65b5c7132be9d4b7b4da825c2a166ae#ed25519@node-2.mainnet.truf.network:26656" \
+      --state-sync.enable \
+      --state-sync.trusted-providers "4e0b5c952be7f26698dc1898ff3696ac30e990f25891aeaf88b0285eab4663e1#ed25519@node-1.mainnet.truf.network:26656"
+
+    grep chain_id "$TN_HOME/tn-node/genesis.json"
+    ```
+
+    The last line must show `tn-v2.1`. Any other value means you initialized a different network that syncs instantly and holds nothing.
+
+    <Warning>
+    Fix two defaults before you start the node. The generated config binds the RPC to `0.0.0.0`, which publishes an unauthenticated RPC to your network. It also puts the admin socket in `/tmp`, where it can collide with another Kwil node. The state sync retry limit of 3 makes a long download restart from zero.
+    </Warning>
+
+    ```bash
+    RPCPORT=$(grep TN_RPC_PORT .tn-env | cut -d= -f2)
+    sed -i "s|^listen = '0.0.0.0:$RPCPORT'|listen = '127.0.0.1:$RPCPORT'|" tn-node/config.toml
+    SOCK=$(grep TN_ADMIN_SOCKET .tn-env | cut -d= -f2)
+    sed -i "s|^listen = '/tmp/kwild.socket'|listen = '$SOCK'|" tn-node/config.toml
+    sed -i "s|^max_retries = 3$|max_retries = 500|" tn-node/config.toml
+    grep -nE "^ *(port|listen|max_retries) *=" tn-node/config.toml
+    ```
+
+    Never open, print or copy `tn-node/nodekey.json`. It is the node's private identity.
+  </Step>
+
+  <Step title="Start the node and wait for it to sync">
+    ```bash
+    setsid nohup kwild start --root "$TN_HOME/tn-node" \
+      > "$TN_HOME/kwild-run.log" 2>&1 < /dev/null &
+    sleep 30
+    grep STATESYNC "$TN_HOME/kwild-run.log" | tail -5
+    ```
+
+    Look for `verified snapshot with trusted provider`. Without that line, the node accepted a snapshot nobody vouched for.
+
+    The wait has three stages. On the repository's test machine they took about five hours in total:
+
+    | Stage | What happens | Measured |
+    |---|---|---|
+    | Download | Pulls the snapshot from peers | 18 minutes, 3.0 GB |
+    | Load | Restores it into Postgres | 39 minutes, growing to 22 GB |
+    | Catch up | Replays every block since the snapshot | About 3.5 hours |
+
+    Replay speed swings widely, and the RPC can stop answering while it replays. That is not a crash. Check progress with the script, or watch it as it updates:
+
+    ```bash
+    scripts/status.sh
+    scripts/watch-progress.sh
+    ```
+
+    If the node exits during sync, start it again with the same command. If it is still running, leave it alone. A restart throws away the download in progress.
+
+    The node is ready when `scripts/status.sh` reports `at tip`.
+  </Step>
+
+  <Step title="Build the helper and create the agent key">
+    The helper is a small Go program that signs the agent's transactions. Strike bands in markets are encoded in a blob that only the SDK decodes, so the analysis scripts need it too.
+
+    ```bash
+    cd "$TN_HOME/agent" && go build -o agent . && cd "$TN_HOME"
+    ./agent/agent
+    ./agent/agent keygen
+    ```
+
+    Running `./agent/agent` with no arguments prints the commands: `keygen`, `create-rule`, `derive`, `decode`, `buy`, `sell`, `split`, `cancel` and `positions`.
+
+    `keygen` writes `agent/agent.key` with mode 0600 and prints only the agent's address. It refuses to overwrite an existing key, because losing the key means losing the agent side of any rule you made with it.
+
+    The key stays in that file. Do not open it, print it, or paste it into a chat or a prompt. The tooling signs with it without showing it.
+  </Step>
+
+  <Step title="Create the rule and derive the wallet address">
+    The agent creates the rule that limits it. The helper registers exactly four allowed actions in the `main` namespace, with zero commission.
+
+    ```bash
+    ./agent/agent create-rule
+    ```
+
+    It prints the allow-list, a transaction link on [trufscan.io](https://trufscan.io) and a line like `RULE ID: 0x...`. The ID starts with `0x`. The owner form rejects an ID without it, so keep the prefix.
+
+    Now sign in as the owner at [truf.network/account](https://truf.network/account) and copy your wallet address. It starts with `0x`. Then derive the agent wallet address from it:
+
+    ```bash
+    ./agent/agent derive <your-0x-address>
+    ```
+
+    The output ends with `EXPECTED AGENT WALLET: 0x...`. The address is a pure calculation from your key, the agent's key and the rule, so the website will show the same one. You compare the two in the next step.
+  </Step>
+
+  <Step title="Read and approve the rule as the owner">
+    This step belongs to you. Your coding agent never holds or asks for your login.
+
+    1. On [truf.network/account](https://truf.network/account), open **Manage Agents** and choose **Connect Agent**.
+    2. Paste the Rule ID, including `0x`, and choose **Verify Rule**.
+    3. Read the list of allowed actions. It must be exactly these four and nothing else:
+       - place buy order
+       - place sell order
+       - place split limit order
+       - cancel order
+    4. Check the commission is what you agreed. For a rule you made yourself, that is zero.
+    5. Set **Initial funding** to `0`, approve, and sign the message your wallet shows. This moves no money.
+
+    <Warning>
+    If the list mentions withdraw, bridge, transfer or settle, stop and do not approve. A trading agent never needs them. They are the only actions that could move your money somewhere you did not choose.
+    </Warning>
+
+    The page then lists your agent wallet under **Manage Agents**. Compare its address with the `EXPECTED AGENT WALLET` line, character by character. They must match exactly. If they do not, stop and send nothing.
+
+    Connecting with zero funding is deliberate. The form does not show the wallet address before you sign, and connecting and funding are separate transactions. So you connect, read the address, check it, and only then add money.
+  </Step>
+
+  <Step title="Fund the agent wallet">
+    On the agent wallet, choose **Add Funds**. Set **Asset** to **USDC**. It defaults to \$TRUF, which is not what the markets you will trade settle in. Then pick a funding source:
+
+    | Source | Use when | Cost |
+    |---|---|---|
+    | Fund from TN Account | You already hold USDC on TRUF.NETWORK | A cent or so, and fast |
+    | Fund via Ethereum Bridge | Your USDC is on Ethereum | Ethereum gas, and a few minutes |
+
+    Start with \$5. Allow up to 15 minutes for a bridge transfer. It is often much quicker. You do not need to watch it.
+
+    Record the wallet address so the scripts can find it, then check the balance from the node:
+
+    ```bash
+    echo "TN_MAA=0x<agent-wallet-address>" >> "$TN_HOME/.tn-env"
+    ./agent/agent positions 0x<agent-wallet-address>
+    scripts/status.sh
+    ```
+
+    `scripts/status.sh` reports a USDC balance when the money has arrived. The **Manage Agents** list on your account shows it too. `positions` prints one row per holding or resting order, and prints nothing for a funded wallet that has not traded yet.
+  </Step>
+
+  <Step title="Pick a market and trade">
+    Read `skills/truf-market-read/SKILL.md` first. The costly mistakes here come from misreading a market, not from placing an order.
+
+    ```bash
+    export TN_MAA=0x<agent-wallet-address>
+    PGPORT=$(grep TN_PGPORT .tn-env | cut -d= -f2)
+    psql -h 127.0.0.1 -p "$PGPORT" -U postgres -d kwild -f sql/market-scan.sql
+    scripts/edge.py <order-book-id> --capital 5
+    ```
+
+    `market-scan.sql` returns one row per market, with the most tradeable first. `edge.py` decodes the market, compares each band's modeled probability with the ask, sizes against the book and your capital, and reports how the market can settle. Read its `SETTLEMENT MECHANICS` block before you commit.
+
+    Never trade a book you cannot decode. If `./agent/agent decode` prints `"type":"unknown"` or empty thresholds, stop.
+
+    Place an order with the helper. Prices are whole cents, from 1 to 99.
+
+    ```bash
+    ./agent/agent buy    "$TN_MAA" <order-book> <yes|no> <price-cents> <shares>
+    ./agent/agent sell   "$TN_MAA" <order-book> <yes|no> <price-cents> <shares>
+    ./agent/agent split  "$TN_MAA" <order-book> <yes-price-cents> <pairs>
+    ./agent/agent cancel "$TN_MAA" <order-book> <yes|no> <buy|sell> <price-cents>
+    ```
+
+    A buy locks `shares * price / 100` of collateral until it fills, is cancelled, or the market settles. A sell lists shares you already hold. A split locks \$1.00 per pair and lists the other side. Each command waits for the transaction and prints a link to it.
+
+    Every command goes through the rule you approved, and these four are the only ones that exist. See [Orders](/trading/orders) for how orders match, and the [fact sheet](/reference/fact-sheet) for the limits.
+  </Step>
+
+  <Step title="Watch what it does">
+    Start the watcher once, after the first order, and stop polling. It runs detached and exits on its own when nothing is left to watch.
+
+    ```bash
+    setsid nohup scripts/watch-portfolio.py "$TN_MAA" > /dev/null 2>&1 < /dev/null &
+    ```
+
+    It reads the node every minute and writes one line per event to `watch-portfolio.log`: a fill, a settlement, a payout, or a ladder that settled with the wrong number of winners. Ask for the current state at any time:
+
+    ```bash
+    scripts/watch-portfolio.py "$TN_MAA" --status
+    scripts/portfolio.py "$TN_MAA"
+    ./agent/agent positions "$TN_MAA"
+    ```
+
+    `--status` reports whether the watcher is alive, every position in words, and the latest events. `portfolio.py` marks each position at the best bid from another party, which is what you could sell into now.
+
+    You can also check the node's own health before you trust any number it gives you:
+
+    ```bash
+    scripts/node-doctor.sh
+    ```
+
+    Act only on `OK`. Orders your agent left resting stay live while the node is behind, so a status report from a stale node can be wrong.
+
+    Every transaction hash links to `https://trufscan.io/tx/<hash>`, without the `0x` prefix. To read an agent wallet's rule and audit events from outside, see the [agents API](/api/agents).
+
+    Settlement runs a few minutes after a market's settle time. After it settles, confirm the whole ladder, not only your own book. Exactly one book in a ladder should show `winning_outcome = t`. See [Settlement](/trading/settlement) for what two winners, none, or an INVALID result mean.
+  </Step>
+</Steps>
+
+## Keep the node healthy
+
+A node that stops following the chain leaves your orders unmanaged. Install the node doctor once. It checks every five minutes and records each change of verdict in `node-doctor.log`.
+
+```bash
+cd "$TN_HOME"
+mkdir -p ~/.config/systemd/user
+sed "s#@ROOT@#$TN_HOME#" systemd/tn-node-doctor.service > ~/.config/systemd/user/tn-node-doctor.service
+cp systemd/tn-node-doctor.timer ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now tn-node-doctor.timer
+```
+
+Without systemd, use a cron line instead. Print it with `echo "*/5 * * * * $TN_HOME/scripts/node-doctor.sh --fix --quiet"` and add it with `crontab -e`.
+
+Track [node releases](https://github.com/trufnetwork/node/releases). A node one release behind can halt when a release changes consensus. When a newer release appears, install it and restart `kwild`. Replacing the file does not change a running process.
+
+## Change or replace the rules
+
+You cannot edit a rule. A rule is fixed when it is created, and the wallet address is calculated from it. The agent's key cannot be swapped either, because the rule and the wallet both come from it. Nothing revokes an agent key.
+
+To change what the agent may do, or to replace its key, start again with a new wallet:
+
+<Steps>
+  <Step title="Create a new key and rule">
+    Move the old `agent/agent.key` and `agent/rule.id` aside so `keygen` can write new ones. Run `keygen`, then `create-rule`, then `derive`, as in steps 7 and 8.
+  </Step>
+  <Step title="Approve and fund the new wallet">
+    Connect the new rule as the owner and check the allow-list and the address, as in steps 9 and 10. Send only what you want the new agent to trade.
+  </Step>
+  <Step title="Retire the old wallet">
+    Cancel the old wallet's open orders and withdraw its balance, as in the next section. The old key keeps every allowed action on the old wallet until it is empty.
+  </Step>
+</Steps>
+
+<Warning>
+If you think the agent key has been exposed, work quickly. Withdraw the free balance, cancel the wallet's open orders, then withdraw again. Each step is its own transaction, so an exposed key can keep trading until the wallet is empty. It can also sell shares the wallet holds, and lock freed collateral in new orders. You may recover only part of the funds. Treat a key you may have exposed as a loss to limit, not a switch to flip.
+</Warning>
+
+## Stop the agent and withdraw
+
+Stopping your coding agent does not close its orders. Resting orders stay on the book until they fill, you cancel them, or the market settles. So the order matters.
+
+<Steps>
+  <Step title="Stop new orders">
+    End the coding agent's session, or tell it to stop trading. Then stop the watcher:
+
+    ```bash
+    scripts/watch-portfolio.py "$TN_MAA" --stop
+    ```
+  </Step>
+  <Step title="Cancel resting orders">
+    List what is open, then cancel each order by market, side, kind and the price it was placed at.
+
+    ```bash
+    ./agent/agent positions "$TN_MAA"
+    ./agent/agent cancel "$TN_MAA" <order-book> <yes|no> <buy|sell> <price-cents>
+    ```
+
+    A cancelled buy returns its collateral to the wallet's free balance. A cancelled sell returns its shares to the wallet's holdings. An order that has already filled cannot be cancelled. The error is `Order not found`, so check `positions` before you decide a cancel failed.
+  </Step>
+  <Step title="Withdraw">
+    On [truf.network/account](https://truf.network/account), open **Manage Agents**, choose **Withdraw** on the wallet, pick the asset and enter an amount. The form shows any commission before you confirm. With the repository's rule it is zero.
+
+    A withdrawal moves only the free balance. Shares the wallet holds stay in it until they are sold or their market settles, so a wallet with open positions cannot be fully emptied yet. The payout lands in your TRUF.NETWORK account. To send it on to Ethereum, use the bridge on the account page and see [Bridging](/sdk/bridging).
+  </Step>
+  <Step title="Stop the node">
+    If you are done with the node, stop it and remove the doctor timer.
+
+    ```bash
+    systemctl --user disable --now tn-node-doctor.timer
+    kill -TERM "$(pgrep -f 'kwild start --root')"
+    docker stop tn-postgres
+    ```
+
+    Run `pgrep -f 'kwild start --root'` first. If it prints more than one process, you are running another Kwil node too. Send the signal to the exact PID of yours.
+  </Step>
+</Steps>
+
+## When something does not work
+
+The repository's field manual is indexed by symptom. Look up what you see, not what you think the cause is.
+
+- [FIELD-MANUAL.md](https://github.com/trufnetwork/trading-agent/blob/main/FIELD-MANUAL.md) covers sync that never starts, a stalled download, a node that stopped following the chain, and a query that returns a plausible but wrong number.
+- [skills/truf-agent-wallet](https://github.com/trufnetwork/trading-agent/blob/main/skills/truf-agent-wallet/SKILL.md) covers the wallet and funding steps in more depth.
+- The [troubleshooting channels](/troubleshooting-channels) list where to get help.
+
+<Columns cols={2}>
+  <Card title="Liquidity rewards" icon="coins" href="/rewards/overview">
+    How resting orders earn rewards, and which orders score.
+  </Card>
+  <Card title="Fees" icon="percent" href="/trading/fees">
+    The settlement fee and who receives it.
+  </Card>
+</Columns>
