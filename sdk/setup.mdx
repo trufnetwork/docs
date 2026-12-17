@@ -1,8 +1,198 @@
 ---
-title: "Setup"
-description: "This page is being written."
+title: "Set up the SDK"
+description: "Install an SDK, connect it to a node, and create and fund the key that signs your writes."
 ---
 
-{/* stub: #143 */}
+Every SDK page assumes the setup on this page. You install one package, point it at a node, and give it a key. Reads need no key that holds funds. Writes do.
 
-<Note>This page is being written.</Note>
+## Install
+
+<CodeGroup>
+
+```bash JavaScript
+npm install @trufnetwork/sdk-js ethers
+```
+
+```bash Python
+# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
+pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
+```
+
+```bash Go
+# Needs Go 1.25 or later.
+go get github.com/trufnetwork/sdk-go@v0.7.10
+```
+
+</CodeGroup>
+
+On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
+
+The SDKs are open source: [sdk-js](https://github.com/trufnetwork/sdk-js), [sdk-py](https://github.com/trufnetwork/sdk-py) and [sdk-go](https://github.com/trufnetwork/sdk-go). Current releases are listed in the [fact sheet](/reference/fact-sheet#sdk-versions).
+
+## Connect to a node
+
+The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart), then the [node operator guide](/node-operator-guide) for details) or use one run by someone you trust. The public gateway is being retired, so do not build on it. If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
+
+Treat the node address as a setting. Every example in these docs reads it from the `TN_NODE_URL` environment variable and falls back to `http://localhost:8484`, the default for your own node.
+
+```bash
+export TN_NODE_URL=http://localhost:8484
+```
+
+### Mainnet and testnet
+
+A node follows one network. The network decides which tokens you use and, in JavaScript, which chain id you pass. Look up the chain ids in the [fact sheet](/reference/fact-sheet#networks-and-endpoints).
+
+| | Mainnet | Testnet |
+| --- | --- | --- |
+| Fee token bridge | `eth_truf` | `hoodi_tt` |
+| Market collateral bridge | `eth_usdc` or `eth_truf` | `hoodi_tt2` |
+| Ethereum side | Ethereum | Hoodi |
+
+The JavaScript examples ask the node for its chain id with `NodeTNClient.getDefaultChainId(endpoint)`, so the same code runs on both networks. The Python and Go clients find it themselves. Contract addresses are in the [fact sheet](/reference/fact-sheet#contract-addresses).
+
+## Create and store a key
+
+A key is 32 random bytes, written as 64 hex characters. Anyone who has it controls the wallet, so keep it out of your code, your shell history and your repository. Create one and save it to a file only you can read.
+
+```bash
+openssl rand -hex 32 > tn.key
+chmod 600 tn.key
+export TN_PRIVATE_KEY=$(cat tn.key)
+```
+
+The examples read `TN_PRIVATE_KEY`. In production, load it from your secret manager instead of a file. The address that goes with the key is what the network sees. The program below prints it.
+
+## Fund the wallet
+
+A write costs tokens on the network, not on Ethereum. You get them by depositing to the network's bridge from Ethereum. The [bridging page](/sdk/bridging) shows how, in code.
+
+- **Testnet.** Get Hoodi ETH from a faucet for gas, mint the open test tokens TT and TT2 with `mint(uint256)`, then deposit them. The steps are in the [testnet funding guide](https://github.com/trufnetwork/node/blob/main/docs/testnet-wallet-funding.md). TT pays fees and TT2 backs market orders.
+- **Mainnet.** Deposit \$TRUF for fees and USDC or \$TRUF for market collateral. See [get the \$TRUF token](/token-governance/get-truf-token).
+
+Reads cost nothing and need no funds.
+
+## Check the connection
+
+This program connects with your key, then prints your address and your test \$TRUF balance on the network. On mainnet, use the `eth_truf` bridge.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+const wallet = new Wallet(process.env.TN_PRIVATE_KEY);
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+console.log("address:", wallet.address);
+console.log("chain id:", await NodeTNClient.getDefaultChainId(endpoint));
+// Balance of the test TRUF token on the testnet bridge, in wei
+console.log("balance:", await client.getWalletBalance("hoodi_tt", wallet.address));
+```
+
+```python Python
+import os
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
+
+address = client.get_current_account()
+print("address:", address)
+# Balance of the test TRUF token on the testnet bridge, in wei
+print("balance:", client.get_wallet_balance("hoodi_tt", address))
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+)
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+
+	key, err := crypto.Secp256k1PrivateKeyFromHex(os.Getenv("TN_PRIVATE_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key}))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	self := client.Address()
+	address := self.Address()
+	fmt.Println("address:", address)
+	// Balance of the test TRUF token on the testnet bridge, in wei
+	balance, err := client.GetWalletBalance(ctx, "hoodi_tt", address)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("balance:", balance)
+}
+```
+
+</CodeGroup>
+
+### What you get back
+
+On testnet, with a new key that has no funds:
+
+<CodeGroup>
+
+```text JavaScript
+address: 0xCd47864148230895C836682bcB430D8EC6954719
+chain id: testnet-v1
+balance: 0
+```
+
+```text Python
+address: 0xcd47864148230895c836682bcb430d8ec6954719
+balance: 0
+```
+
+```text Go
+address: 0xcd47864148230895c836682bcb430d8ec6954719
+balance: 0
+```
+
+</CodeGroup>
+
+The balance is in wei, so `1000000000000000000` is 1 token. A balance of 0 is fine for reads.
+
+## Common errors
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `KeyError: 'TN_PRIVATE_KEY'`, or an empty key in JavaScript or Go | The variable is not set in this shell. | Export it, as above. |
+| `connect ECONNREFUSED` or `connection refused` | Nothing is listening at `TN_NODE_URL`. | Start your node and check the URL. See the [node quickstart](/node/quickstart). |
+| `Chain ID mismatch` (JavaScript) | You passed a chain id that does not match the node. | Use `getDefaultChainId(endpoint)`, as in the example. |
+| `Insufficient balance` on a write | The wallet holds too little of the fee token. | Fund the wallet, then check it with the program above. |
+
+## Next
+
+- [Read stream data](/sdk/read-streams) needs no funds.
+- [Publish stream data](/sdk/publish-streams) is your first write.
+- [Bridge tokens](/sdk/bridging) covers deposits and withdrawals.

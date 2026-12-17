@@ -1,8 +1,399 @@
 ---
 title: "Markets"
-description: "This page is being written."
+description: "Find markets, read what each one asks, and create your own with the JavaScript, Python or Go SDK."
 ---
 
-{/* stub: #143 */}
+A market is a yes or no question about a data stream, with a settle time. Traders hold YES or NO shares, and a signed attestation of the stream decides the outcome. For the rules, fees and limits, see [trading markets](/trading/markets) and the [fact sheet](/reference/fact-sheet).
 
-<Note>This page is being written.</Note>
+## Before you start
+
+Install the SDK for your language.
+
+<CodeGroup>
+
+```bash JavaScript
+npm install @trufnetwork/sdk-js ethers
+```
+
+```bash Python
+# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
+pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
+```
+
+```bash Go
+# Needs Go 1.25 or later.
+go get github.com/trufnetwork/sdk-go@v0.7.10
+```
+
+</CodeGroup>
+
+On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
+
+The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
+
+```bash
+export TN_NODE_URL=http://localhost:8484
+```
+
+If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
+
+### About the signer
+
+The SDK clients require a signing key when you create them, even for reads. A read is not a transaction, so the key never needs funds and nothing is charged. The examples create a throwaway key each run and never save it. Never put a key in your code.
+
+## Find markets
+
+The program lists open markets, loads one, and reads the question it asks. On the network the question is stored as encoded bytes. The SDKs decode it for you.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient, decodeMarketData } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+
+// Reads need no funds. A throwaway key satisfies the client and is never saved.
+const wallet = Wallet.createRandom();
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+const orderbook = client.loadOrderbookAction();
+
+// settledFilter: false = open markets, true = settled markets, null = all
+const open = await orderbook.listMarkets({ settledFilter: false, limit: 3 });
+console.log(`open markets: ${open.length}`);
+for (const m of open) {
+  console.log(m.id, "settles at", m.settleTime);
+}
+
+const market = await orderbook.getMarketInfo(open[0].id);
+const question = decodeMarketData(market.queryComponents);
+console.log("bridge:", market.bridge);
+console.log("question:", question.actionId, question.streamId, question.thresholds, question.timestamp);
+```
+
+```python Python
+import os
+import secrets
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+
+# Reads need no funds. A throwaway key satisfies the client and is never saved.
+client = TNClient(endpoint, secrets.token_hex(32))
+
+# settled_filter: False = open markets, True = settled markets, None = all
+open_markets = client.list_markets(settled_filter=False, limit=3)
+print(f"open markets: {len(open_markets)}")
+for m in open_markets:
+    print(m["id"], "settles at", m["settle_time"])
+
+market = client.get_market_info(open_markets[0]["id"])
+question = TNClient.decode_market_data(market["query_components"])
+print("bridge:", market["bridge"])
+print("question:", question["action_id"], question["stream_id"], question["thresholds"], question["timestamp"])
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	"github.com/trufnetwork/sdk-go/core/contractsapi"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+)
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+
+	// Reads need no funds. A throwaway key satisfies the client and is never saved.
+	key, _, err := crypto.GenerateSecp256k1Key(nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key.(*crypto.Secp256k1PrivateKey)}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	orderbook, err := client.LoadOrderBook()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// SettledFilter: false = open markets, true = settled markets, nil = all
+	settled := false
+	limit := 3
+	open, err := orderbook.ListMarkets(ctx, types.ListMarketsInput{SettledFilter: &settled, Limit: &limit})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("open markets: %d\n", len(open))
+	for _, m := range open {
+		fmt.Println(m.ID, "settles at", m.SettleTime)
+	}
+
+	market, err := orderbook.GetMarketInfo(ctx, types.GetMarketInfoInput{QueryID: open[0].ID})
+	if err != nil {
+		log.Fatal(err)
+	}
+	question, err := contractsapi.DecodeMarketData(market.QueryComponents)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("bridge:", market.Bridge)
+	fmt.Println("question:", question.ActionID, question.StreamID, question.Thresholds, *question.Timestamp)
+}
+```
+
+</CodeGroup>
+
+### What you get back
+
+This is a real testnet run:
+
+<CodeGroup>
+
+```text JavaScript
+open markets: 3
+108596 settles at 1797714900
+108595 settles at 1797714900
+108594 settles at 1797714900
+bridge: hoodi_tt2
+question: value_in_range_v2 st79443fb3876b1ac1e19cd1f8adcff0 [ '0.026300000000000000', '' ] 1797714900
+```
+
+```text Python
+open markets: 3
+108596 settles at 1797714900
+108595 settles at 1797714900
+108594 settles at 1797714900
+bridge: hoodi_tt2
+question: value_in_range_v2 st79443fb3876b1ac1e19cd1f8adcff0 ['0.026300000000000000', ''] 1797714900
+```
+
+```text Go
+open markets: 3
+108596 settles at 1797714900
+108595 settles at 1797714900
+108594 settles at 1797714900
+bridge: hoodi_tt2
+question: value_in_range_v2 st79443fb3876b1ac1e19cd1f8adcff0 [0.026300000000000000 ] 1797714900
+```
+
+</CodeGroup>
+
+Each market has an id. You use it in every other call. The question line shows the action that decides it (`value_in_range_v2` means a value inside a range, with an empty bound meaning no limit on that side), the stream it reads, the strikes, and the time the question refers to. The `bridge` is the collateral token. Settled markets carry a winner. See [settlement](/sdk/settlement).
+
+### Parameters
+
+| Input | JavaScript | Python | Go | Meaning |
+| --- | --- | --- | --- | --- |
+| Filter | `settledFilter` | `settled_filter` | `SettledFilter` | `false` for open markets, `true` for settled markets, none for all. |
+| Page size | `limit` | `limit` | `Limit` | Up to 100. |
+| Offset | `offset` | `offset` | `Offset` | How many to skip. |
+| Market id | `queryId` | `query_id` | `QueryID` | The market's id. |
+
+Python's own docs say `settled_filter=True` returns unsettled markets. It does not. All three SDKs treat `true` as settled, as the run above shows.
+
+## Create a market
+
+Creating a market costs a fee paid in \$TRUF to the block leader. The amount is in the [fact sheet](/reference/fact-sheet#markets). Collateral is set when you create the market.
+
+The program creates a market that asks: will this stream read above 0.03 at a time one day from now? It uses the testnet and the `hoodi_tt2` collateral. On mainnet, use a mainnet stream and `eth_usdc` or `eth_truf`.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+const wallet = new Wallet(process.env.TN_PRIVATE_KEY);
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+const orderbook = client.loadOrderbookAction();
+
+// "Will this stream read above 0.03 one day from now?"
+const reference = Math.floor(Date.now() / 1000) + 24 * 60 * 60;
+
+const tx = await orderbook.createPriceAboveThresholdV2Market({
+  dataProvider: "0x373A2e33FE142E81A2767ee5398ECE79c017E4eb",
+  streamId: "st79443fb3876b1ac1e19cd1f8adcff0",
+  timestamp: reference, // the moment the question asks about
+  window: 3 * 24 * 60 * 60, // how long after that moment to wait for a record
+  tolerance: 24 * 60 * 60, // how old a record may be and still count
+  threshold: "0.03",
+  bridge: "hoodi_tt2", // collateral: the testnet USDC token
+  settleTime: reference + 60 * 60, // when anyone may settle it
+  maxSpread: 10, // liquidity rewards: widest spread in cents
+  minOrderSize: 20, // stored with the market; the node does not enforce it today
+});
+await client.waitForTx(tx.data.tx_hash);
+console.log("market created in transaction", tx.data.tx_hash);
+```
+
+```python Python
+import os
+import time
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
+
+# "Will this stream read above 0.03 one day from now?"
+reference = int(time.time()) + 24 * 60 * 60
+
+tx_hash = client.create_price_above_threshold_v2_market(
+    data_provider="0x373A2e33FE142E81A2767ee5398ECE79c017E4eb",
+    stream_id="st79443fb3876b1ac1e19cd1f8adcff0",
+    timestamp=reference,  # the moment the question asks about
+    window=3 * 24 * 60 * 60,  # how long after that moment to wait for a record
+    tolerance=24 * 60 * 60,  # how old a record may be and still count
+    threshold="0.03",
+    bridge="hoodi_tt2",  # collateral: the testnet USDC token
+    settle_time=reference + 60 * 60,  # when anyone may settle it
+    max_spread=10,  # liquidity rewards: widest spread in cents
+    min_order_size=20,  # stored with the market; the node does not enforce it today
+)
+print("market created in transaction", tx_hash)
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	"github.com/trufnetwork/sdk-go/core/contractsapi"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+)
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+	key, err := crypto.Secp256k1PrivateKeyFromHex(os.Getenv("TN_PRIVATE_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	loaded, err := client.LoadOrderBook()
+	if err != nil {
+		log.Fatal(err)
+	}
+	// The create helpers hang off the concrete type.
+	orderbook := loaded.(*contractsapi.OrderBook)
+
+	// "Will this stream read above 0.03 one day from now?"
+	reference := time.Now().Add(24 * time.Hour).Unix()
+
+	tx, err := orderbook.CreatePriceAboveThresholdV2Market(ctx, contractsapi.CreatePriceAboveThresholdV2MarketInput{
+		DataProvider: "0x373A2e33FE142E81A2767ee5398ECE79c017E4eb",
+		StreamID:     "st79443fb3876b1ac1e19cd1f8adcff0",
+		Timestamp:    reference,        // the moment the question asks about
+		Window:       3 * 24 * 60 * 60, // how long after that moment to wait for a record
+		Tolerance:    24 * 60 * 60,     // how old a record may be and still count
+		Threshold:    "0.03",
+		Bridge:       "hoodi_tt2",       // collateral: the testnet USDC token
+		SettleTime:   reference + 60*60, // when anyone may settle it
+		MaxSpread:    10,                // liquidity rewards: widest spread in cents
+		MinOrderSize: 20,                // stored with the market; the node does not enforce it today
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if resp, err := client.WaitForTx(ctx, tx, time.Second); err != nil {
+		log.Fatal(err)
+	} else if resp.Result.Code != 0 {
+		log.Fatalf("transaction failed: %s", resp.Result.Log)
+	}
+	fmt.Println("market created in transaction", tx.String())
+}
+```
+
+</CodeGroup>
+
+### Parameters
+
+| Input | Meaning |
+| --- | --- |
+| Provider and stream | The stream the market reads. It must be a primitive stream. |
+| `timestamp` | The moment the question asks about, in Unix seconds. |
+| `window` | How long after that moment the network waits for a record. If none arrives, the market ends invalid and is refunded. |
+| `tolerance` | How far from the moment a record may be and still count. |
+| `threshold` | The value to compare with, as a decimal string. |
+| Bridge | The collateral. On mainnet, `eth_usdc` or `eth_truf`. On testnet, `hoodi_tt2`. |
+| Settle time | When anyone may settle the market. Orders stop at this time. It must be in the future. |
+| Max spread | Widest spread, in cents, that counts for liquidity rewards. From 1 to 50. |
+| Min order size | Stored with the market. It must be above 0. The node does not enforce it today. |
+
+The same call exists for other questions: below a threshold (`createPriceBelowThresholdV2Market`), inside a range (`createValueInRangeV2Market`) and index change inside a range (`createIndexChangeInRangeV2Market`). The Python and Go names follow the same pattern. A question has one market, so creating the same question twice fails with "Market already exists". The same question has the same market from every SDK.
+
+### Common errors
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `Insufficient TRUF balance for market creation fee` | The wallet cannot pay the creation fee. | Fund the wallet on the fee bridge, `hoodi_tt` on testnet. |
+| `Stream not found` | The stream does not exist on the network you are connected to. | Use a stream from that network. |
+| `Market already exists` | The same question was created before. | Find it with the list call. |
+| A settle time error | The settle time is not in the future. | Pick a later time. |
+
+On testnet with an empty wallet, the programs are refused at the fee check. This is the real output:
+
+<CodeGroup>
+
+```text JavaScript
+Error: Transaction failed: status 200 : log message ERROR: Insufficient TRUF balance for market creation fee. Required: 2 TRUF (hoodi_tt balance)
+```
+
+```text Python
+RuntimeError: transaction failed: ERROR: Insufficient TRUF balance for market creation fee. Required: 2 TRUF (hoodi_tt balance)
+```
+
+```text Go
+transaction failed: ERROR: Insufficient TRUF balance for market creation fee. Required: 2 TRUF (hoodi_tt balance)
+```
+
+</CodeGroup>
+
+## Next
+
+- [Orders](/sdk/orders) places trades on a market.
+- [Settlement](/sdk/settlement) shows how a market ends.
+- [Trading markets](/trading/markets) explains how markets work.

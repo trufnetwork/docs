@@ -1,8 +1,321 @@
 ---
 title: "Composed streams"
-description: "This page is being written."
+description: "Combine streams into one weighted stream, set the weights, and read the result with the JavaScript, Python or Go SDK."
 ---
 
-{/* stub: #143 */}
+A composed stream is a stream whose values are calculated from other streams. You list the child streams and a weight for each. When you read the composed stream, the network works out the weighted result for each point in time. Use it to build an index from several sources.
 
-<Note>This page is being written.</Note>
+## Before you start
+
+Install the SDK for your language.
+
+<CodeGroup>
+
+```bash JavaScript
+npm install @trufnetwork/sdk-js ethers
+```
+
+```bash Python
+# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
+pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
+```
+
+```bash Go
+# Needs Go 1.25 or later.
+go get github.com/trufnetwork/sdk-go@v0.7.10
+```
+
+</CodeGroup>
+
+On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
+
+The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
+
+```bash
+export TN_NODE_URL=http://localhost:8484
+```
+
+If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
+
+### About the signer
+
+A write is a transaction, so your key signs it and your wallet on the network pays the fee. The examples read the key from the `TN_PRIVATE_KEY` environment variable: 64 hex characters, no `0x`. Never put a key in your code. [Set up the SDK](/sdk/setup) shows how to make a key and fund it.
+
+```bash
+export TN_PRIVATE_KEY=<your key>
+```
+
+### What it costs
+
+Creating each stream and setting its taxonomy are charged in \$TRUF (`hoodi_tt` on testnet), paid to the block leader. The taxonomy fee is per child stream. See [set_taxonomy](https://github.com/trufnetwork/node/blob/main/internal/migrations/004-composed-taxonomy.prod.sql) for the amount.
+
+## Build a composed stream
+
+The program creates two primitive streams, inserts a value in each, creates a composed stream, sets 60 percent and 40 percent weights, and reads the composed value.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient, StreamId, StreamType } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+const wallet = new Wallet(process.env.TN_PRIVATE_KEY);
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+const now = Math.floor(Date.now() / 1000);
+
+// Create a stream and wait until the node has confirmed it.
+async function deploy(name, type) {
+  const id = await StreamId.generate(name);
+  const tx = await client.deployStream(id, type);
+  await client.waitForTx(tx.data.tx_hash);
+  return client.ownStreamLocator(id);
+}
+
+// 1. Two primitive streams hold the raw data.
+const stocks = await deploy("docs_example_stocks", StreamType.Primitive);
+const bonds = await deploy("docs_example_bonds", StreamType.Primitive);
+
+const primitive = client.loadPrimitiveAction();
+const inserted = await primitive.insertRecords([
+  { stream: stocks, eventTime: now, value: "200" },
+  { stream: bonds, eventTime: now, value: "100" },
+]);
+await client.waitForTx(inserted.data.tx_hash);
+
+// 2. A composed stream combines them by weight.
+const blend = await deploy("docs_example_blend", StreamType.Composed);
+const taxonomy = await client.loadComposedAction().setTaxonomy({
+  stream: blend,
+  taxonomyItems: [
+    { childStream: stocks, weight: "0.6" },
+    { childStream: bonds, weight: "0.4" },
+  ],
+  startDate: now - 3600, // the weights apply from this time
+});
+await client.waitForTx(taxonomy.data.tx_hash);
+
+// 3. Read the composed stream like any other. Expect 0.6 * 200 + 0.4 * 100 = 160.
+const { data: records } = await client.loadAction().getRecord(blend, {
+  from: now - 60,
+  to: now,
+});
+console.log(records);
+```
+
+```python Python
+import os
+import time
+
+from trufnetwork_sdk_py.client import (
+    STREAM_TYPE_COMPOSED,
+    STREAM_TYPE_PRIMITIVE,
+    TNClient,
+)
+from trufnetwork_sdk_py.utils import generate_stream_id
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
+
+now = int(time.time())
+stocks = generate_stream_id("docs_example_stocks")
+bonds = generate_stream_id("docs_example_bonds")
+blend = generate_stream_id("docs_example_blend")
+
+# 1. Two primitive streams hold the raw data. deploy_stream waits for the node.
+client.deploy_stream(stocks, STREAM_TYPE_PRIMITIVE)
+client.deploy_stream(bonds, STREAM_TYPE_PRIMITIVE)
+client.insert_record(stocks, {"date": now, "value": 200})
+client.insert_record(bonds, {"date": now, "value": 100})
+
+# 2. A composed stream combines them by weight.
+client.deploy_stream(blend, STREAM_TYPE_COMPOSED)
+client.set_taxonomy(
+    blend,
+    {stocks: 0.6, bonds: 0.4},
+    start_date=now - 3600,  # the weights apply from this time
+)
+
+# 3. Read the composed stream like any other. Expect 0.6 * 200 + 0.4 * 100 = 160.
+records = client.get_records(
+    blend,
+    data_provider=client.get_current_account(),
+    date_from=now - 60,
+    date_to=now,
+    use_cache=False,
+).data
+print(records)
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	kwiltypes "github.com/trufnetwork/kwil-db/core/types"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+	"github.com/trufnetwork/sdk-go/core/util"
+)
+
+// waitOK waits for a transaction and stops if the node rejected it.
+func waitOK(ctx context.Context, client *tnclient.Client, tx kwiltypes.Hash) {
+	resp, err := client.WaitForTx(ctx, tx, time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if resp.Result.Code != 0 {
+		log.Fatalf("transaction failed: %s", resp.Result.Log)
+	}
+}
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+	key, err := crypto.Secp256k1PrivateKeyFromHex(os.Getenv("TN_PRIVATE_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	owner := client.Address()
+	now := int(time.Now().Unix())
+
+	// Create a stream and wait until the node has confirmed it.
+	deploy := func(name string, streamType types.StreamType) util.StreamId {
+		id := util.GenerateStreamId(name)
+		tx, err := client.DeployStream(ctx, id, streamType)
+		if err != nil {
+			log.Fatal(err)
+		}
+		waitOK(ctx, client, tx)
+		return id
+	}
+
+	// 1. Two primitive streams hold the raw data.
+	stocks := deploy("docs_example_stocks", types.StreamTypePrimitive)
+	bonds := deploy("docs_example_bonds", types.StreamTypePrimitive)
+
+	primitive, err := client.LoadPrimitiveActions()
+	if err != nil {
+		log.Fatal(err)
+	}
+	tx, err := primitive.InsertRecords(ctx, []types.InsertRecordInput{
+		{DataProvider: owner.Address(), StreamId: stocks.String(), EventTime: now, Value: 200},
+		{DataProvider: owner.Address(), StreamId: bonds.String(), EventTime: now, Value: 100},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+
+	// 2. A composed stream combines them by weight.
+	blend := deploy("docs_example_blend", types.StreamTypeComposed)
+	composed, err := client.LoadComposedActions()
+	if err != nil {
+		log.Fatal(err)
+	}
+	startDate := now - 3600 // the weights apply from this time
+	tx, err = composed.InsertTaxonomy(ctx, types.Taxonomy{
+		ParentStream: client.OwnStreamLocator(blend),
+		TaxonomyItems: []types.TaxonomyItem{
+			{ChildStream: client.OwnStreamLocator(stocks), Weight: 0.6},
+			{ChildStream: client.OwnStreamLocator(bonds), Weight: 0.4},
+		},
+		StartDate: &startDate,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+
+	// 3. Read the composed stream like any other. Expect 0.6 * 200 + 0.4 * 100 = 160.
+	from := now - 60
+	result, err := composed.GetRecord(ctx, types.GetRecordInput{
+		DataProvider: owner.Address(),
+		StreamId:     blend.String(),
+		From:         &from,
+		To:           &now,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, r := range result.Results {
+		fmt.Println(r.EventTime, r.Value.String())
+	}
+}
+```
+
+</CodeGroup>
+
+## Parameters
+
+| Input | JavaScript | Python | Go | Meaning |
+| --- | --- | --- | --- | --- |
+| Stream type | `StreamType.Composed` | `STREAM_TYPE_COMPOSED` | `types.StreamTypeComposed` | Marks the stream as a composition. |
+| Taxonomy call | `setTaxonomy` | `set_taxonomy` | `InsertTaxonomy` | Sets the children and weights. |
+| Children | `taxonomyItems[].childStream` | keys of the dictionary | `TaxonomyItems[].ChildStream` | The streams to combine. |
+| Weight | `weight` (string) | value (float) | `Weight` (float64) | Each child's share. Weights set the relative importance of each child. |
+| Start date | `startDate` | `start_date` | `StartDate` | The Unix time from which these weights apply. |
+
+Notes:
+
+- A new taxonomy applies from its start date. Records before it keep the older weights, so you can change weights over time.
+- You can read a composed stream only if you may read every child. A child you do not own needs to allow composition. See [permissions](/sdk/permissions).
+- Insert data into primitive streams only. A composed stream has no records of its own.
+- The Go call is named `InsertTaxonomy`, not `SetTaxonomy` as the Go API reference says.
+
+## What you get back
+
+Reading the composed stream returns the same record shape as any other stream. With the weights above, 0.6 times 200 plus 0.4 times 100 is 160, so the program prints one record with value 160.
+
+These docs were produced on a box with no testnet tokens. On testnet, with an empty wallet, all three programs stop at the first stream creation:
+
+<CodeGroup>
+
+```text JavaScript
+Error: Transaction failed: status 200 : log message ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+```
+
+```text Python
+RuntimeError: transaction failed: ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+```
+
+```text Go
+transaction failed: ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+```
+
+</CodeGroup>
+
+## Common errors
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `Insufficient balance for stream creation` | The wallet cannot pay for the streams. | Fund it. See [set up the SDK](/sdk/setup#fund-the-wallet). |
+| A child stream is refused | You do not own it and it does not allow composition. | Ask the owner to allow it. See [permissions](/sdk/permissions). |
+| An empty result | The taxonomy start date is after the time you read, or the children have no records yet. | Use an earlier start date and insert data first. |
+
+## Next
+
+- [Permissions](/sdk/permissions) controls who can read and compose a stream.
+- [Publish stream data](/sdk/publish-streams) covers primitive streams.
+- [Read stream data](/sdk/read-streams) reads any stream, composed or not.

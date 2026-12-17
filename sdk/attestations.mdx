@@ -1,8 +1,465 @@
 ---
 title: "Attestations"
-description: "This page is being written."
+description: "Request a signed attestation of a stream value and read and verify it with the JavaScript, Python or Go SDK."
 ---
 
-{/* stub: #143 */}
+Requesting an attestation is generally for using TRUF.NETWORK data on other, external blockchains as an oracle. The network executes a query, then a validator signs the result. A contract on another chain can verify that signature and trust the value.
 
-<Note>This page is being written.</Note>
+A request costs 40 \$TRUF on mainnet, paid to the block leader. See [fees](/trading/fees). Markets on TRUF.NETWORK do not need readers to request attestations. The network's settlement extension does it, as [settlement](/trading/settlement) explains.
+
+An attestation is a signed record of one query result. It holds the data provider, the stream, the action that ran, its arguments and the result. The node signs it with the same kind of key as an Ethereum wallet, so an Ethereum contract can check it. The signing key is the node leader's. Today the signature comes from a single validator, and your consumer decides which validator addresses it trusts.
+
+## Before you start
+
+Install the SDK for your language.
+
+<CodeGroup>
+
+```bash JavaScript
+npm install @trufnetwork/sdk-js ethers
+```
+
+```bash Python
+# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
+pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
+```
+
+```bash Go
+# Needs Go 1.25 or later.
+go get github.com/trufnetwork/sdk-go@v0.7.10
+```
+
+</CodeGroup>
+
+On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
+
+The SDKs talk to a TRUF.NETWORK node. Run your own node (start with the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
+
+```bash
+export TN_NODE_URL=http://localhost:8484
+```
+
+If you do not run a node, use the [API](/api/overview) instead. It is in private beta.
+
+### About the signer
+
+A write is a transaction, so your key signs it and your wallet on the network pays the fee. The examples read the key from the `TN_PRIVATE_KEY` environment variable: 64 hex characters, no `0x`. Never put a key in your code. [Set up the SDK](/sdk/setup) shows how to make a key and fund it.
+
+```bash
+export TN_PRIVATE_KEY=<your key>
+```
+
+## Request an attestation
+
+The program asks for the latest record of a stream before a given time, waits for the node to sign it, and downloads the signed payload.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient } from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+const wallet = new Wallet(process.env.TN_PRIVATE_KEY);
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+const action = client.loadAttestationAction();
+
+// Bitcoin price stream on mainnet. Attest its latest record.
+const dataProvider = "0x7f573e177ee7ec50eb5dee59478285054e4e74e7";
+const streamId = "stb1b6c6284481292be9fe984350233d";
+const now = Math.floor(Date.now() / 1000);
+
+// 1. Request it. The arguments start with the same provider and stream id.
+const { requestTxId } = await action.requestAttestation({
+  dataProvider,
+  streamId,
+  actionName: "get_last_record",
+  args: [dataProvider, streamId, now, null, false], // before, frozen_at, use_cache
+  encryptSig: false,
+  maxFee: "100000000000000000000", // the most you accept to pay, in wei
+});
+await client.waitForTx(requestTxId);
+console.log("request tx:", requestTxId);
+
+// 2. The node signs a few seconds later. Try again until it is ready.
+for (let attempt = 0; attempt < 15; attempt++) {
+  try {
+    const signed = await action.getSignedAttestation({ requestTxId });
+    if (signed.payload.length > 65) {
+      console.log("signed attestation:", signed.payload.length, "bytes");
+      break;
+    }
+  } catch {
+    // not signed yet
+  }
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+}
+```
+
+```python Python
+import os
+import time
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
+
+# Bitcoin price stream on mainnet. Attest its latest record.
+data_provider = "0x7f573e177ee7ec50eb5dee59478285054e4e74e7"
+stream_id = "stb1b6c6284481292be9fe984350233d"
+now = int(time.time())
+
+# 1. Request it. The arguments start with the same provider and stream id.
+# The call waits until the node has confirmed the request.
+request_tx_id = client.request_attestation(
+    data_provider=data_provider,
+    stream_id=stream_id,
+    action_name="get_last_record",
+    args=[data_provider, stream_id, now, None, False],  # before, frozen_at, use_cache
+    max_fee="100000000000000000000",  # the most you accept to pay, in wei
+)
+print("request tx:", request_tx_id)
+
+# 2. The node signs a few seconds later. Try again until it is ready.
+for _ in range(15):
+    try:
+        signed = client.get_signed_attestation(request_tx_id)
+        if len(signed) > 65:
+            print("signed attestation:", len(signed), "bytes")
+            break
+    except Exception:
+        pass  # not signed yet
+    time.sleep(2)
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	kwiltypes "github.com/trufnetwork/kwil-db/core/types"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+)
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+	key, err := crypto.Secp256k1PrivateKeyFromHex(os.Getenv("TN_PRIVATE_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	attestations, err := client.LoadAttestationActions()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Bitcoin price stream on mainnet. Attest its latest record.
+	dataProvider := "0x7f573e177ee7ec50eb5dee59478285054e4e74e7"
+	streamID := "stb1b6c6284481292be9fe984350233d"
+	now := time.Now().Unix()
+
+	// 1. Request it. The arguments start with the same provider and stream id.
+	request, err := attestations.RequestAttestation(ctx, types.RequestAttestationInput{
+		DataProvider: dataProvider,
+		StreamID:     streamID,
+		ActionName:   "get_last_record",
+		Args:         []any{dataProvider, streamID, now, nil, false}, // before, frozen_at, use_cache
+		EncryptSig:   false,
+		MaxFee:       "100000000000000000000", // the most you accept to pay, in wei
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("request tx:", request.RequestTxID)
+	txHash, err := kwiltypes.NewHashFromString(request.RequestTxID)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if resp, err := client.WaitForTx(ctx, txHash, time.Second); err != nil {
+		log.Fatal(err)
+	} else if resp.Result.Code != 0 {
+		log.Fatalf("transaction failed: %s", resp.Result.Log)
+	}
+
+	// 2. The node signs a few seconds later. Try again until it is ready.
+	for attempt := 0; attempt < 15; attempt++ {
+		signed, err := attestations.GetSignedAttestation(ctx, types.GetSignedAttestationInput{RequestTxID: request.RequestTxID})
+		if err == nil && len(signed.Payload) > 65 {
+			fmt.Println("signed attestation:", len(signed.Payload), "bytes")
+			return
+		}
+		time.Sleep(2 * time.Second)
+	}
+	log.Fatal("not signed in time")
+}
+```
+
+</CodeGroup>
+
+You can attest only actions that return one row, such as `get_last_record` and `get_first_record`. An action that returns many rows, such as `get_record` or `get_index`, is refused. The arguments you pass must begin with the same data provider and stream id.
+
+## Read and verify an attestation
+
+With the id of the request transaction, you can download the signed payload, recover the address that signed it, and read the result. This needs no funds, and anyone can do it for any attestation. The example uses a testnet attestation. Set `ATTESTATION_TX_ID` to the request id printed by the first program, or to any attestation's id.
+
+<CodeGroup>
+
+```js JavaScript
+import { NodeTNClient, parseAttestationPayload } from "@trufnetwork/sdk-js";
+import { Wallet, sha256, recoverAddress } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+
+// Reads need no funds. A throwaway key satisfies the client and is never saved.
+const wallet = Wallet.createRandom();
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+
+const action = client.loadAttestationAction();
+
+// 1. The id of the transaction that requested the attestation.
+const requestTxId = process.env.ATTESTATION_TX_ID;
+
+// 2. Download it. The last 65 bytes are the signature.
+const { payload } = await action.getSignedAttestation({
+  requestTxId,
+});
+const canonical = payload.slice(0, -65);
+const signature = payload.slice(-65);
+
+// 3. Recover the address that signed it.
+const validator = recoverAddress(sha256(canonical), {
+  r: "0x" + Buffer.from(signature.slice(0, 32)).toString("hex"),
+  s: "0x" + Buffer.from(signature.slice(32, 64)).toString("hex"),
+  v: signature[64],
+});
+console.log("signed by:", validator);
+
+// 4. Read what was attested.
+const parsed = parseAttestationPayload(canonical);
+console.log("provider:", parsed.dataProvider);
+console.log("stream:", parsed.streamId);
+console.log("action id:", parsed.actionId);
+console.log("result:", parsed.result);
+```
+
+```python Python
+import os
+import secrets
+
+from trufnetwork_sdk_py.client import TNClient
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+
+# Reads need no funds. A throwaway key satisfies the client and is never saved.
+client = TNClient(endpoint, secrets.token_hex(32))
+
+# 1. The id of the transaction that requested the attestation.
+request_tx_id = os.environ["ATTESTATION_TX_ID"]
+
+# 2. Download it. The last 65 bytes are the signature.
+payload = client.get_signed_attestation(request_tx_id)
+
+# 3. Recover the address that signed it.
+verification = client.verify_attestation_signature(payload)
+print("signed by:", verification["validator_address"])
+
+# 4. Read what was attested.
+parsed = client.parse_attestation_payload(verification["canonical_payload"])
+print("provider:", parsed.data_provider)
+print("stream:", parsed.stream_id)
+print("action id:", parsed.action_id)
+print("result:", parsed.result)
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	"github.com/trufnetwork/sdk-go/core/contractsapi"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+)
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+
+	// Reads need no funds. A throwaway key satisfies the client and is never saved.
+	key, _, err := crypto.GenerateSecp256k1Key(nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key.(*crypto.Secp256k1PrivateKey)}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	attestations, err := client.LoadAttestationActions()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// 1. The id of the transaction that requested the attestation.
+	requestTxID := os.Getenv("ATTESTATION_TX_ID")
+
+	// 2. Download it. The last 65 bytes are the signature.
+	signed, err := attestations.GetSignedAttestation(ctx, types.GetSignedAttestationInput{RequestTxID: requestTxID})
+	if err != nil {
+		log.Fatal(err)
+	}
+	canonical := signed.Payload[:len(signed.Payload)-65]
+	signature := append([]byte(nil), signed.Payload[len(signed.Payload)-65:]...)
+
+	// 3. Recover the address that signed it. The node uses Ethereum's v of 27 or 28.
+	digest := sha256.Sum256(canonical)
+	if signature[64] >= 27 {
+		signature[64] -= 27
+	}
+	pubKey, err := crypto.RecoverSecp256k1KeyFromSigHash(digest[:], signature)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("signed by: 0x%x\n", crypto.EthereumAddressFromPubKey(pubKey))
+
+	// 4. Read what was attested.
+	parsed, err := contractsapi.ParseAttestationPayload(canonical)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("provider:", parsed.DataProvider)
+	fmt.Println("stream:", parsed.StreamID)
+	fmt.Println("action id:", parsed.ActionID)
+	fmt.Println("result:", parsed.Result)
+}
+```
+
+</CodeGroup>
+
+## Parameters
+
+| Input | JavaScript | Python | Go | Meaning |
+| --- | --- | --- | --- | --- |
+| Provider | `dataProvider` | `data_provider` | `DataProvider` | The stream owner's address. |
+| Stream | `streamId` | `stream_id` | `StreamID` | The stream's id. |
+| Action | `actionName` | `action_name` | `ActionName` | The query to attest, such as `get_last_record`. |
+| Arguments | `args` | `args` | `Args` | The action's arguments. Start with the provider and stream id. |
+| Encrypt | `encryptSig` | `encrypt_sig` | `EncryptSig` | Must be false. Encryption is not available. |
+| Fee ceiling | `maxFee` | `max_fee` | `MaxFee` | The most you accept to pay, in wei, as a string. The request is refused if the fee is higher. |
+| Request id | `requestTxId` | `request_tx_id` | `RequestTxID` | The id of the request transaction. |
+
+Differences between the SDKs:
+
+- Go's `RequestAttestation` and JavaScript's do not wait for the request transaction to confirm. Wait for it yourself, as the examples do, so a refusal shows up as an error and not as a signature that never arrives.
+- Python's `request_attestation` waits for you.
+- JavaScript returns the payload as a `Uint8Array`, Python as `bytes`, Go as `[]byte`. In all three the last 65 bytes are the signature and the rest is the canonical payload.
+- Python's parsed payload is an object with attributes, not a dictionary.
+
+## What you get back
+
+The lookup program prints who signed the attestation, what it covered and its result. This is a real testnet run. The id is a market settlement attestation:
+
+<CodeGroup>
+
+```text JavaScript
+signed by: 0x231ea6C42aD77036237EF1C6398b76D0afc7Fd9e
+provider: 0x373a2e33fe142e81a2767ee5398ece79c017e4eb
+stream: st79443fb3876b1ac1e19cd1f8adcff0
+action id: 16
+result: [ { values: [ '1797454800', '0' ] } ]
+```
+
+```text Python
+signed by: 0x231ea6c42ad77036237ef1c6398b76d0afc7fd9e
+provider: 0x373a2e33fe142e81a2767ee5398ece79c017e4eb
+stream: st79443fb3876b1ac1e19cd1f8adcff0
+action id: 16
+result: [{'values': ['1797454800', '0']}]
+```
+
+```text Go
+signed by: 0x231ea6c42ad77036237ef1c6398b76d0afc7fd9e
+provider: 0x373a2e33fe142e81a2767ee5398ece79c017e4eb
+stream: st79443fb3876b1ac1e19cd1f8adcff0
+action id: 16
+result: [{[1797454800 0]}]
+```
+
+</CodeGroup>
+
+The result is a list of rows. Each row holds an event time and a value. Here the action id 16 is `value_in_range_v2`, a market outcome action. Its value is `1` for YES, `0` for NO and `-1` for an invalid outcome. For a record query such as `get_last_record`, the row holds the record's event time and its value.
+
+To check the signature in a Solidity contract, use the [TrufAttestation library](https://github.com/trufnetwork/evm-contracts/blob/main/docs/AttestationLibrary.md).
+
+On testnet with an empty wallet, the request program is refused when it reaches the fee check. This is the real output:
+
+<CodeGroup>
+
+```text JavaScript
+Error: Transaction failed: status 200 : log message ERROR: Insufficient balance for attestation. Required: 40 TRUF
+```
+
+```text Python
+RuntimeError: transaction failed: ERROR: Insufficient balance for attestation. Required: 40 TRUF
+```
+
+```text Go
+request tx: f569c45019ab7c26295c47a0c3c06fcdc07684a062d45c95830b85ffe6578e23
+transaction failed: ERROR: Insufficient balance for attestation. Required: 40 TRUF
+```
+
+</CodeGroup>
+
+## Common errors
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `Insufficient balance for attestation. Required: 40 TRUF` | The wallet cannot pay the fee. | Fund it. See [set up the SDK](/sdk/setup#fund-the-wallet). |
+| `Attestation fee (40 TRUF) exceeds caller max_fee limit` | `maxFee` is below the fee. | Raise it. |
+| The request is refused for its arguments | The action is not allowed, returns many rows, or its arguments do not start with the provider and stream id. | Use an allowed single-row action and match the first two arguments. |
+| The signed payload is not found | The node has not signed yet. | Wait a few seconds and ask again. |
+| `type error: action "list_attestations" expected argument 2 to be of type text` (Python and Go) | `list_attestations` in these SDK versions does not match the node. | Keep the request id from your request. JavaScript's `listAttestations` works. |
+
+## Next
+
+- [Settlement](/sdk/settlement) shows how markets use attestations.
+- [Read stream data](/sdk/read-streams) reads the same streams without a fee.
+- The [fact sheet](/reference/fact-sheet) lists networks and bridges.

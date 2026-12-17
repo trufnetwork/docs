@@ -29,7 +29,7 @@ go get github.com/trufnetwork/sdk-go@v0.7.10
 
 On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
 
-The SDKs talk to a TRUF.NETWORK node. Run your own node (see the [node operator guide](/node-operator-guide)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
+The SDKs talk to a TRUF.NETWORK node. Run your own node (see the [node quickstart](/node/quickstart)) or use one run by someone you trust. Every example below reads the node address from the `TN_NODE_URL` environment variable. If it is not set, it uses `http://localhost:8484`, the default for your own node.
 
 ```bash
 export TN_NODE_URL=http://localhost:8484
@@ -298,7 +298,7 @@ The types differ by language. JavaScript returns both fields as strings, which k
 | `Stream not found: data_provider=... stream_id=...` | The data provider and stream id do not match a deployed stream. Both a mistyped id and a wrong provider give this error. In Python it also happens when you leave out `data_provider`. | Check both values. Always pass the provider in Python. |
 | `Chain ID mismatch: tn-v2.1 !== ` (JavaScript) | You passed an empty or wrong `chainId` to a node that expects a specific one. | Use `await NodeTNClient.getDefaultChainId(endpoint)`, as in the example. |
 | `Invalid time range: from time cannot be greater than to time` (JavaScript) | `from` is after `to`. | Swap them. Python and Go do not raise an error here. They return an empty list. |
-| `connect ECONNREFUSED`, or `failed to retrieve the node's health ... connection refused` | Nothing is listening at `TN_NODE_URL`. | Check that your node is running and that the variable holds the right URL. See the [node operator guide](/node-operator-guide). |
+| `connect ECONNREFUSED`, or `failed to retrieve the node's health ... connection refused` | Nothing is listening at `TN_NODE_URL`. | Check that your node is running and that the variable holds the right URL. See the [node operator guide](/node/quickstart). |
 | Empty result with no error | The stream has no records in that range, or the range is before its first record. | Widen the range, or call the first-record read to see where the stream starts. |
 | `Invalid Ethereum address` (JavaScript) | The data provider is not a 42-character hex address. | Pass the full `0x` address. |
 

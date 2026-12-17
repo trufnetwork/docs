@@ -1,8 +1,297 @@
 ---
 title: "Quickstart"
-description: "This page is being written."
+description: "On the testnet, make a key, fund it with free test tokens, then read a stream, publish one and place an order."
 ---
 
-{/* stub: #143 */}
+This quickstart takes you through one read, one write and one trade on the testnet. Nothing here uses real money. Allow about half an hour, most of it spent waiting for faucet and bridge steps.
 
-<Note>This page is being written.</Note>
+## What you need
+
+- A TRUF.NETWORK testnet node. [Run one](/node/quickstart) and note its address. It is `http://localhost:8484` by default.
+- One of: Node.js 18 or later, Python 3.12, or Go 1.25 or later.
+- A few minutes at a faucet. You need test ETH on Hoodi for gas.
+
+## 1. Make a key
+
+A key is 32 random bytes. Make one and keep it in a file only you can read.
+
+```bash
+openssl rand -hex 32 > tn.key
+chmod 600 tn.key
+export TN_PRIVATE_KEY=$(cat tn.key)
+export TN_NODE_URL=http://localhost:8484
+```
+
+Never share this key or commit it. The wallet address that goes with it is printed by the program in [set up the SDK](/sdk/setup#check-the-connection).
+
+## 2. Get free test tokens
+
+The testnet uses two test tokens on the Hoodi test network. TT pays fees on TRUF.NETWORK. TT2 backs market orders. Both have an open `mint(uint256)`, so anyone can mint them.
+
+1. Get Hoodi ETH for gas from the [Google Cloud Hoodi faucet](https://cloud.google.com/application/web3/faucet/ethereum/hoodi).
+2. Mint TT and TT2 to your address. The [testnet funding guide](https://github.com/trufnetwork/node/blob/main/docs/testnet-wallet-funding.md) has the exact `cast` commands and token addresses.
+3. Deposit them to TRUF.NETWORK, using the web bridge at [truf.network](https://truf.network/account/bridge?test=true) or the code in [bridge tokens](/sdk/bridging#deposit-from-ethereum).
+
+Check that both balances arrived with [the balance program](/sdk/bridging#check-balances). Writes need about a hundred TT for a stream, plus a little more for each insert, and orders need TT2.
+
+## 3. Install the SDK
+
+<CodeGroup>
+
+```bash JavaScript
+npm install @trufnetwork/sdk-js ethers
+```
+
+```bash Python
+# Needs Python 3.12. The SDK is not on PyPI, so install the release wheel.
+pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
+```
+
+```bash Go
+# Needs Go 1.25 or later.
+go get github.com/trufnetwork/sdk-go@v0.7.10
+```
+
+</CodeGroup>
+
+On macOS, take the `macosx` wheel from the [sdk-py releases page](https://github.com/trufnetwork/sdk-py/releases).
+
+## 4. Read, write and trade
+
+The program does three things in order. It reads the latest value of a stream that a testnet market asks about. It creates your own stream and inserts a record. It places a small buy order on an open market. Each step has its own page with more detail.
+
+<CodeGroup>
+
+```js JavaScript
+import {
+  NodeTNClient,
+  StreamId,
+  StreamType,
+  EthereumAddress,
+} from "@trufnetwork/sdk-js";
+import { Wallet } from "ethers";
+
+const endpoint = process.env.TN_NODE_URL ?? "http://localhost:8484";
+const wallet = new Wallet(process.env.TN_PRIVATE_KEY);
+
+const client = new NodeTNClient({
+  endpoint,
+  signerInfo: { address: wallet.address, signer: wallet },
+  chainId: await NodeTNClient.getDefaultChainId(endpoint),
+});
+const now = Math.floor(Date.now() / 1000);
+
+// 1. Read: the latest value of a stream that a testnet market asks about.
+const feed = {
+  streamId: StreamId.fromString("st79443fb3876b1ac1e19cd1f8adcff0").throw(),
+  dataProvider: EthereumAddress.fromString(
+    "0x373A2e33FE142E81A2767ee5398ECE79c017E4eb",
+  ).throw(),
+};
+const { data: latest } = await client.loadAction().getRecord(feed);
+console.log("latest value:", latest);
+
+// 2. Write: create your own stream and add a record to it.
+const streamId = await StreamId.generate("quickstart_stream");
+const deployed = await client.deployStream(streamId, StreamType.Primitive);
+await client.waitForTx(deployed.data.tx_hash);
+const inserted = await client.loadPrimitiveAction().insertRecord({
+  stream: client.ownStreamLocator(streamId),
+  eventTime: now,
+  value: "42",
+});
+await client.waitForTx(inserted.data.tx_hash);
+console.log("wrote a record to", streamId.getId());
+
+// 3. Trade: bid 10 cents a share for 20 YES shares on an open market.
+const orderbook = client.loadOrderbookAction();
+const [market] = await orderbook.listMarkets({ settledFilter: false, limit: 1 });
+const order = await orderbook.placeBuyOrder({
+  queryId: market.id,
+  outcome: true,
+  price: 10,
+  amount: 20,
+});
+await client.waitForTx(order.data.tx_hash);
+console.log("order placed on market", market.id);
+```
+
+```python Python
+import os
+import time
+
+from trufnetwork_sdk_py.client import TNClient
+from trufnetwork_sdk_py.utils import generate_stream_id
+
+endpoint = os.environ.get("TN_NODE_URL", "http://localhost:8484")
+client = TNClient(endpoint, os.environ["TN_PRIVATE_KEY"])
+now = int(time.time())
+
+# 1. Read: the latest value of a stream that a testnet market asks about.
+latest = client.get_records(
+    "st79443fb3876b1ac1e19cd1f8adcff0",
+    data_provider="0x373A2e33FE142E81A2767ee5398ECE79c017E4eb",
+    use_cache=False,
+).data
+print("latest value:", latest)
+
+# 2. Write: create your own stream and add a record to it.
+stream_id = generate_stream_id("quickstart_stream")
+client.deploy_stream(stream_id)
+client.insert_record(stream_id, {"date": now, "value": 42})
+print("wrote a record to", stream_id)
+
+# 3. Trade: bid 10 cents a share for 20 YES shares on an open market.
+market = client.list_markets(settled_filter=False, limit=1)[0]
+client.place_buy_order(market["id"], True, 10, 20)
+print("order placed on market", market["id"])
+```
+
+```go Go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/trufnetwork/kwil-db/core/crypto"
+	"github.com/trufnetwork/kwil-db/core/crypto/auth"
+	kwiltypes "github.com/trufnetwork/kwil-db/core/types"
+	"github.com/trufnetwork/sdk-go/core/tnclient"
+	"github.com/trufnetwork/sdk-go/core/types"
+	"github.com/trufnetwork/sdk-go/core/util"
+)
+
+// waitOK waits for a transaction and stops if the node rejected it.
+func waitOK(ctx context.Context, client *tnclient.Client, tx kwiltypes.Hash) {
+	resp, err := client.WaitForTx(ctx, tx, time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if resp.Result.Code != 0 {
+		log.Fatalf("transaction failed: %s", resp.Result.Log)
+	}
+}
+
+func main() {
+	ctx := context.Background()
+
+	endpoint := os.Getenv("TN_NODE_URL")
+	if endpoint == "" {
+		endpoint = "http://localhost:8484"
+	}
+	key, err := crypto.Secp256k1PrivateKeyFromHex(os.Getenv("TN_PRIVATE_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	client, err := tnclient.NewClient(ctx, endpoint, tnclient.WithSigner(&auth.EthPersonalSigner{Key: *key}))
+	if err != nil {
+		log.Fatal(err)
+	}
+	owner := client.Address()
+	now := int(time.Now().Unix())
+
+	// 1. Read: the latest value of a stream that a testnet market asks about.
+	actions, err := client.LoadActions()
+	if err != nil {
+		log.Fatal(err)
+	}
+	latest, err := actions.GetRecord(ctx, types.GetRecordInput{
+		DataProvider: "0x373A2e33FE142E81A2767ee5398ECE79c017E4eb",
+		StreamId:     "st79443fb3876b1ac1e19cd1f8adcff0",
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, r := range latest.Results {
+		fmt.Println("latest value:", r.EventTime, r.Value.String())
+	}
+
+	// 2. Write: create your own stream and add a record to it.
+	streamID := util.GenerateStreamId("quickstart_stream")
+	tx, err := client.DeployStream(ctx, streamID, types.StreamTypePrimitive)
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+	primitive, err := client.LoadPrimitiveActions()
+	if err != nil {
+		log.Fatal(err)
+	}
+	tx, err = primitive.InsertRecord(ctx, types.InsertRecordInput{
+		DataProvider: owner.Address(),
+		StreamId:     streamID.String(),
+		EventTime:    now,
+		Value:        42,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+	fmt.Println("wrote a record to", streamID.String())
+
+	// 3. Trade: bid 10 cents a share for 20 YES shares on an open market.
+	orderbook, err := client.LoadOrderBook()
+	if err != nil {
+		log.Fatal(err)
+	}
+	settled, limit := false, 1
+	markets, err := orderbook.ListMarkets(ctx, types.ListMarketsInput{SettledFilter: &settled, Limit: &limit})
+	if err != nil {
+		log.Fatal(err)
+	}
+	tx, err = orderbook.PlaceBuyOrder(ctx, types.PlaceBuyOrderInput{QueryID: markets[0].ID, Outcome: true, Price: 10, Amount: 20})
+	if err != nil {
+		log.Fatal(err)
+	}
+	waitOK(ctx, client, tx)
+	fmt.Println("order placed on market", markets[0].ID)
+}
+```
+
+</CodeGroup>
+
+### What you get back
+
+Each step prints one line: `latest value`, then `wrote a record to` followed by your new stream id, then `order placed on market` with the market id.
+
+On a wallet with no tokens, the read works and the write is refused. This is the real output, run on testnet:
+
+<CodeGroup>
+
+```text JavaScript
+latest value: [ { eventTime: '1797454800', value: '0.025416000000000000' } ]
+Error: Transaction failed: status 200 : log message ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+```
+
+```text Python
+latest value: [StreamRecord(EventTime='1797454800', Value=0.025416)]
+RuntimeError: transaction failed: ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+```
+
+```text Go
+latest value: 1797454800 0.025416000000000000
+transaction failed: ERROR: Insufficient balance for stream creation. Required: 100 TRUF per stream
+```
+
+</CodeGroup>
+
+Once you fund the wallet, the write and the order go through.
+
+## Common errors
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `Insufficient balance for stream creation` | The wallet holds too little TT on the network. | Deposit more. See [bridge tokens](/sdk/bridging). |
+| `Insufficient balance. Required: ... base units` on the order | The wallet holds too little TT2. | Mint and deposit TT2. |
+| `connection refused` | Your node is not running at `TN_NODE_URL`. | Start it. See [run a node](/node/quickstart). |
+
+## Next
+
+- [Read stream data](/sdk/read-streams), for any stream, with no funds.
+- [Publish stream data](/sdk/publish-streams) and [composed streams](/sdk/composed-streams).
+- [Markets](/sdk/markets) and [orders](/sdk/orders) for trading.
+- [Settlement](/sdk/settlement) to see how a market ends.
