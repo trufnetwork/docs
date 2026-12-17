@@ -25,6 +25,8 @@ The exact math is on [Calculation](/rewards/calculation). You can try your own n
 
 The network does not reward single orders. It rewards **pairs**: one sell order and one buy order of yours, on opposite outcomes, of the same size, whose prices add up to 100 ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L221-L240)).
 
+There is no minimum order size. Any pair that meets these rules scores, in proportion to its size. A market's `min_order_size` field is stored but not enforced.
+
 There are two kinds, and **you need both**, because your score is the smaller of the two totals ([code](https://github.com/trufnetwork/node/blob/d83cc5ac16147ca9d814f39a3704fe13098a1eb7/internal/migrations/034-order-book-rewards.sql#L174-L188)):
 
 | Kind | Sell leg | Buy leg | What it amounts to |
