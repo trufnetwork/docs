@@ -420,14 +420,14 @@ You need the JavaScript setup from [set up the SDK](/sdk/setup), Foundry from th
   </Step>
 
   <Step title="Create the Foundry project">
-    `TrufAttestation.sol` imports OpenZeppelin's ECDSA library, which the npm package does not install for you, so install both. `--ignore-scripts` skips native builds for the package's JavaScript tools, which the Solidity library does not need and which fail on a fresh machine.
+    `TrufAttestation.sol` imports OpenZeppelin's ECDSA library, which npm installs along with the package.
 
     ```bash
     sudo apt-get install -y git
     cd ~/tn-evm
     ~/.foundry/bin/forge init --no-git --force . >/dev/null
     npm init -y >/dev/null
-    npm install --silent --ignore-scripts @trufnetwork/evm-contracts@0.1.0-beta.0 @openzeppelin/contracts@5
+    npm install --silent @trufnetwork/evm-contracts@0.1.0-beta.1
     cat > foundry.toml <<'EOF'
     [profile.default]
     src = "src"
