@@ -154,7 +154,7 @@ A key is a signed token (a JWT). You can read its claims by decoding the middle 
 echo "$TRUFSCAN_API_KEY" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | python3 -m json.tool
 ```
 
-The claims include `preset`, `exp` (when the key expires), `networks`, `namespaces`, `rate_limit`, `rate_window_seconds`, `page_size`, `scan_depth`, `history_window_seconds` and `wallet_scope`. Read them from your key instead of assuming a number, because a preset can change.
+The claims include `preset`, `exp` (when the key expires), `networks`, `namespaces`, `rate_limit`, `rate_window_seconds`, `page_size`, `scan_depth`, `history_window_seconds` and `wallet_scope`. A key from the [wallet-bound mint](#wallet-bound-mint) also carries `wallet_bound` set to `true`. Read them from your key instead of assuming a number, because a preset can change.
 
 ## Get a key
 
@@ -220,7 +220,7 @@ The public preset allows reads of public data on mainnet only. Its claims limit 
 
 ### Wallet-bound mint
 
-`POST /{network}/v1/credentials/wallet` returns a key tied to one wallet that you prove you control. The subject of the key is the wallet's address. The key allows one wallet (`wallet_scope` is `single`), so routes that take a `wallet` reach that wallet. It has the same origin rules, lifetime and preset limits as the public mint.
+`POST /{network}/v1/credentials/wallet` returns a key tied to one wallet that you prove you control. The subject of the key is the wallet's address. The key allows one wallet (`wallet_scope` is `single`), so routes that take a `wallet` reach that wallet. It has the same origin rules, lifetime and preset limits as the public mint, with one exception: it reads its own wallet's full history, past the history window, on two routes. Those are `GET chain/fees` with `wallet` set to the key's wallet, and `GET chain/transactions` with `sender` set to it. Every other read with the key keeps the window, including `GET chain/transactions/count`.
 
 The body has three fields:
 
