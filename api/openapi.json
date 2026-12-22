@@ -2238,7 +2238,7 @@
     },
     "/chain/fees/daily": {
       "get": {
-        "description": "A window, not a list, so there is no cursor. from and to are YYYY-MM-DD UTC. Amounts stay decimal strings; event_count and the coverage row counts stay JSON numbers. A finite history window raises the default from to the first whole UTC day at or after the floor. With from omitted, a to before that day is 200 with no days. The number of days from from to to, both included, is checked against scan_depth: more days than your key's scan_depth is 429 resource_exhausted on scan_depth.",
+        "description": "A window, not a list, so there is no cursor. from and to are YYYY-MM-DD UTC. Amounts stay decimal strings; event_count and the coverage row counts stay JSON numbers. A finite history window raises the default from to the first whole UTC day at or after the floor. With from omitted, a to before that day is 200 with no days. The number of days from from to to, both included, is checked against scan_depth: more days than your key's scan_depth is 429 resource_exhausted on scan_depth. No key can ask for more than 366 days in one request: a longer range is 400 invalid_argument on from. data_version changes whenever the returned days change, and a pin that no longer matches is 412 failed_precondition.",
         "summary": "Daily protocol fees",
         "parameters": [
           {
@@ -2280,6 +2280,14 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2295,6 +2303,76 @@
           },
           "400": {
             "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency; on scan_depth ask for fewer days or use a key with a larger scan_depth; on history_window send a later from or use a key with a full history window",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -2483,7 +2561,7 @@
     },
     "/chain/transactions/count": {
       "get": {
-        "description": "A cardinality count, emitted as a JSON number including above a safe integer. Accepts the list's from-block, to-block, sender and status-code filters. sender accepts an optional 0x. A finite history window bounds the count by the block stamp, and it lifts that window for a wallet-bound credential reading its own sender exactly as the list does, so the count matches the rows the list would page. Every other credential and sender keeps the window, and so does a wallet-bound credential reading another sender or none.",
+        "description": "A cardinality count, emitted as a JSON number including above a safe integer. Accepts the list's from-block, to-block, sender and status-code filters. sender accepts an optional 0x. A finite history window bounds the count by the block stamp, so it matches the rows the list would page. The one exception is a credential minted by POST credentials/wallet whose sender is the wallet it is bound to, after normalization: the window does not apply to that count, as it does not apply to that list. With another sender, or none, the same credential keeps the window, and so does every other credential.",
         "summary": "Count transactions",
         "parameters": [
           {
@@ -11514,7 +11592,7 @@
             }
           },
           "older_rows": {
-            "description": "OlderRows is set by the two reads of one wallet's history,\nchain/fees?wallet= and chain/transactions?sender=, when the history\nwindow applies to them: whether the wallet has rows before the window,\nwhich the read leaves out. It is absent from every other answer.",
+            "description": "Set on chain/fees?wallet= and chain/transactions?sender= when the history window applies: true when the wallet has rows before the window, which the read leaves out, and false when it has none. On chain/fees only rows of the requested mode count. Absent on every other answer.",
             "type": "boolean"
           },
           "parts": {
