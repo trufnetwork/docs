@@ -6883,7 +6883,7 @@
     },
     "/streams/{provider}/{id}": {
       "get": {
-        "description": "Returns one stream addressed by data provider and stream id. type and owner come from the node. unit is null because the node has no unit key. include=metadata nests the stream metadata at data.metadata and does not copy type, owner, or access fields into it. data.metadata.is_shown is true only when the value is true; a null is_shown reads false, the same rule search applies. A network that does not offer metadata returns the core and parts.metadata reason namespace_unavailable, and does not read the metadata. A missing metadata record omits data.metadata and uses reason not_found. A missing stream is 404. A private stream that exists is still 200, because this route does not check read permission. include other than metadata is 400. The response is Cache-Control no-store.",
+        "description": "Returns one stream addressed by data provider and stream id. type and owner come from the node. unit is null because the node has no unit key. include=metadata nests the stream metadata at data.metadata and does not copy type, owner, or access fields into it. data.metadata.is_shown is true only when the value is true; a null is_shown reads false, the same rule search applies. A network that does not offer metadata returns the core and parts.metadata reason namespace_unavailable, and does not read the metadata. A missing metadata record omits data.metadata and uses reason not_found. A missing stream is 404. A stream with no type set is 404 even when its records read. A private stream that exists and has a type is still 200, because this route does not check read permission. include other than metadata is 400. The response is Cache-Control no-store.",
         "summary": "Stream",
         "parameters": [
           {
@@ -7035,7 +7035,7 @@
     },
     "/streams/{provider}/{id}/access": {
       "get": {
-        "description": "Returns read_visibility, compose_visibility, the read wallets, and the compose stream ids for one stream. Each allow list is one page of your key's page size. A full page is 429 resource_exhausted on page_size and the body is not a prefix. The route does not accept limit, cursor, or offset. A missing stream is 404. Wallets are lowercase hex with no prefix. Compose entries are canonical stream ids.",
+        "description": "Returns read_visibility, compose_visibility, the read wallets, and the compose stream ids for one stream. Each allow list is one page of your key's page size. A full page is 429 resource_exhausted on page_size and the body is not a prefix. The route does not accept limit, cursor, or offset. A missing stream is 404. A stream with no type set is 404 even when its records read. Wallets are lowercase hex with no prefix. Compose entries are canonical stream ids.",
         "summary": "Stream access",
         "parameters": [
           {
@@ -7892,7 +7892,7 @@
     },
     "/streams/{provider}/{id}/taxonomy": {
       "get": {
-        "description": "Returns the composed children of one stream. With neither from_height nor to_height the body is the latest group. With either parameter the body is an array of groups whose created_at is inside the inclusive height window, ordered by group_sequence descending. A finite history window refuses either height with 429 resource_exhausted on history_window and does not call the node. A stream that exists but has no children is 200 with an empty child list, or with an empty array when either height is set. A missing stream is 404. A height window with more child rows than scan_depth is 429 resource_exhausted on scan_depth, and one with more child rows than your key's page size is 429 resource_exhausted on page_size. The body is not a prefix. weight is decimal text, as value is on records: a weight the node writes in exponent form is written as plain text at scale 18. The route does not accept limit.",
+        "description": "Returns the composed children of one stream. With neither from_height nor to_height the body is the latest group. With either parameter the body is an array of groups whose created_at is inside the inclusive height window, ordered by group_sequence descending. A finite history window refuses either height with 429 resource_exhausted on history_window and does not call the node. A stream with no type set is 404 even when its records read. A stream that has a type but no children is 200 with an empty child list, or with an empty array when either height is set. A missing stream is 404. A height window with more child rows than scan_depth is 429 resource_exhausted on scan_depth, and one with more child rows than your key's page size is 429 resource_exhausted on page_size. The body is not a prefix. weight is decimal text, as value is on records: a weight the node writes in exponent form is written as plain text at scale 18. The route does not accept limit.",
         "summary": "Stream taxonomy",
         "parameters": [
           {
