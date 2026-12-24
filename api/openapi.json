@@ -1465,7 +1465,7 @@
         "summary": "Bridge whitelist",
         "parameters": [
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -1526,6 +1526,16 @@
           },
           "412": {
             "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -1660,6 +1670,16 @@
           },
           "412": {
             "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -1808,7 +1828,16 @@
       "get": {
         "description": "Returns the chain account count read live from the node.\nThis is a single-entity read and is not paged.\n\n- **Response shape:** `data` is an object, not a bare number: `total` is the node's account count and `height` is the chain height the count was read at (both JSON numbers). `meta_data.parts.self` records `source: live` and the same chain height.",
         "summary": "Count accounts",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1816,6 +1845,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/api.v1Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
                 }
               }
             }
@@ -1863,7 +1962,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -1892,6 +1991,26 @@
               }
             }
           },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "not_found: no such block, or the block has no stamp or is older than your key's history window",
             "content": {
@@ -1902,8 +2021,48 @@
               }
             }
           },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
           "412": {
             "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -2396,7 +2555,16 @@
       "get": {
         "description": "Returns the validator and non-validator node counts read live from the node.\nThis is a single-entity read and is not paged.\n\n- **Fields:** Validators come from the node's validator set, and non-validators are the peer count above that (both JSON numbers). `meta_data.parts.self` records `source: live`.",
         "summary": "Count nodes",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2404,6 +2572,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/api.v1Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
                 }
               }
             }
@@ -2528,6 +2766,36 @@
               }
             }
           },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
           "412": {
             "description": "failed_precondition: data_version is stale (including after a metadata change); re-read without the pin",
             "content": {
@@ -2540,6 +2808,26 @@
           },
           "429": {
             "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -2595,6 +2883,14 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2610,6 +2906,76 @@
           },
           "400": {
             "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -2644,7 +3010,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -2673,6 +3039,26 @@
               }
             }
           },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "not_found: no such transaction, or its block has no stamp or is older than your key's history window",
             "content": {
@@ -2683,8 +3069,48 @@
               }
             }
           },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
           "412": {
             "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -3277,6 +3703,36 @@
               }
             }
           },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
           "412": {
             "description": "failed_precondition: data_version is stale (including after a newer snapshot or metadata change); re-read without the pin",
             "content": {
@@ -3289,6 +3745,26 @@
           },
           "429": {
             "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -3376,6 +3852,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the page. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3391,6 +3875,76 @@
           },
           "400": {
             "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -3573,6 +4127,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3588,6 +4150,76 @@
           },
           "400": {
             "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -3611,7 +4243,16 @@
       "get": {
         "description": "Returns the most recent open interest sample of total contracts outstanding.\nThis is a single-entity read and is not paged.\n\n- **Fields and freshness:** `shares_total` and per-bridge shares stay decimal strings. `meta_data` carries `sampled_at`, `sample_age_seconds`, `sample_interval_seconds`, and `stale` so you can tell how old the sample is.",
         "summary": "Total open interest",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3619,6 +4260,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/api.v1Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
                 }
               }
             }
@@ -3680,6 +4391,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3695,6 +4414,76 @@
           },
           "400": {
             "description": "invalid_argument: error.message says which parameter to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -3759,6 +4548,14 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3768,6 +4565,86 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/api.v1Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
                 }
               }
             }
@@ -3962,6 +4839,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the page. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3971,6 +4856,86 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/api.v1Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
                 }
               }
             }
@@ -4007,6 +4972,14 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4016,6 +4989,86 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/api.v1Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
                 }
               }
             }
@@ -4185,6 +5238,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the page. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4194,6 +5255,86 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/api.v1Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
                 }
               }
             }
@@ -4238,6 +5379,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the page. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4253,6 +5402,76 @@
           },
           "400": {
             "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -4309,6 +5528,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the page. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4318,6 +5545,86 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/api.v1Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
                 }
               }
             }
@@ -4565,6 +5872,36 @@
               }
             }
           },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
           "412": {
             "description": "failed_precondition: data_version is stale (including after a settlement on the page); re-read without the pin",
             "content": {
@@ -4577,6 +5914,26 @@
           },
           "429": {
             "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -4660,8 +6017,38 @@
               }
             }
           },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "not_found: unknown market query id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
             "content": {
               "application/json": {
                 "schema": {
@@ -4682,6 +6069,26 @@
           },
           "429": {
             "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -4738,6 +6145,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the page. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4753,6 +6168,76 @@
           },
           "400": {
             "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -4919,6 +6404,14 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4932,8 +6425,88 @@
               }
             }
           },
+          "400": {
+            "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "not_found: market has no fee distribution, or its latest distribution is older than your key's history floor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -4990,6 +6563,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5005,6 +6586,76 @@
           },
           "400": {
             "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -5385,6 +7036,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the page. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5400,6 +7059,76 @@
           },
           "400": {
             "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -5448,6 +7177,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the page. Any other value is 412 failed_precondition.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5463,6 +7200,76 @@
           },
           "400": {
             "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
