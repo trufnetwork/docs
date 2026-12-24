@@ -1305,7 +1305,7 @@
     },
     "/bridge/transfers": {
       "get": {
-        "description": "Returns one page of mirrored bridge transfers for the network, scoped by the network's TN chain id so another network's transfers are never returned.\nPages use an opaque exclusive keyset `cursor` over `(created_at, transfer_id)` descending (newest first).\n\n- **Transfer identity and amounts:** `transfer_id` is the L1 transaction hash and log index joined by a hyphen, and `direction` is `deposit` or `withdrawal`. `bridge` names the bridge contract and `amount` is decimal text in that bridge's token base units, so amounts of two bridges are never comparable. `wallet` is the event's recipient (the TN account credited by a deposit, or the L1 account a withdrawal paid, which can differ from the L1 sender).\n- **Timestamps, hashes, and claim status:** `created_at` is in unix seconds (the L1 block time of a deposit, or of a withdrawal's claim). `l1_tx_hash` is the L1 deposit or claim; `kwil_block_hash` is the TN block hash of the epoch a claimed withdrawal was finalized in (null on a deposit); `tn_tx_hash` is null when the TN transaction is not known (as on a transfer read from an L1 event); addresses and hashes are bare lowercase hex. `claim_status` is null until reconciled against L1; a withdrawal read from an L1 event is `claimed`, because the contract emits `Withdraw` only for a claim that succeeded.\n- **History floor:** Rows created before the credential's history floor are not returned, so a finite `history_window` ends a cursor walk at the floor with a null cursor. Because a withdrawal's `created_at` is its claim time, a withdrawal inside the window whose TN transaction is older than the floor omits `chain` while `include=chain` stays satisfied.\n- **Versioning and caching:** `data_version` is the sha256 of the body and parts, so a joined transaction moving it causes a stale pin to return 412. The response is `Cache-Control: no-store`.",
+        "description": "Returns one page of bridge transfers for the network, scoped by the network's TN chain id so another network's transfers are never returned.\nPages use an opaque exclusive keyset `cursor` over `(created_at, transfer_id)` descending (newest first).\n\n- **Transfer identity and amounts:** `transfer_id` is the L1 transaction hash and log index joined by a hyphen, and `direction` is `deposit` or `withdrawal`. `bridge` names the bridge contract and `amount` is decimal text in that bridge's token base units, so amounts of two bridges are never comparable. `wallet` is the event's recipient (the TN account credited by a deposit, or the L1 account a withdrawal paid, which can differ from the L1 sender).\n- **Timestamps, hashes, and claim status:** `created_at` is in unix seconds (the L1 block time of a deposit, or of a withdrawal's claim). `l1_tx_hash` is the L1 deposit or claim; `kwil_block_hash` is the TN block hash of the epoch a claimed withdrawal was finalized in (null on a deposit); `tn_tx_hash` is null when the TN transaction is not known (as on a transfer read from an L1 event); addresses and hashes are bare lowercase hex. `claim_status` is null until reconciled against L1; a withdrawal read from an L1 event is `claimed`, because the contract emits `Withdraw` only for a claim that succeeded.\n- **History floor:** Rows created before the credential's history floor are not returned, so a finite `history_window` ends a cursor walk at the floor with a null cursor. Because a withdrawal's `created_at` is its claim time, a withdrawal inside the window whose TN transaction is older than the floor omits `chain` while `include=chain` stays satisfied.\n- **Versioning and caching:** `data_version` is the sha256 of the body and parts, so a joined transaction moving it causes a stale pin to return 412. The response is `Cache-Control: no-store`.",
         "summary": "List bridge transfers",
         "parameters": [
           {
@@ -1806,7 +1806,7 @@
     },
     "/chain/accounts/count": {
       "get": {
-        "description": "Returns the chain account count read live from the gateway.\nThis is a single-entity read and is not paged.\n\n- **Response shape:** `data` is an object, not a bare number: `total` is the node's account count and `height` is the chain height the count was read at (both JSON numbers). `meta_data.parts.self` records `source: live` and the same chain height.",
+        "description": "Returns the chain account count read live from the node.\nThis is a single-entity read and is not paged.\n\n- **Response shape:** `data` is an object, not a bare number: `total` is the node's account count and `height` is the chain height the count was read at (both JSON numbers). `meta_data.parts.self` records `source: live` and the same chain height.",
         "summary": "Count accounts",
         "parameters": [],
         "responses": {
@@ -1969,7 +1969,7 @@
             }
           },
           {
-            "description": "Block proposer address with an optional 0x prefix; emitted as bare lowercase hex.",
+            "description": "The block proposer's public key in hex, with an optional 0x prefix; emitted as bare lowercase hex.",
             "name": "proposer",
             "in": "query",
             "schema": {
@@ -2242,7 +2242,7 @@
         "summary": "Daily protocol fees",
         "parameters": [
           {
-            "description": "First day, YYYY-MM-DD UTC. Under a finite history window, defaults to the first whole UTC day at or after the floor. A range longer than 366 inclusive days is 400 invalid_argument on from.",
+            "description": "First day, YYYY-MM-DD UTC. Defaults to 29 days before to; a finite history window moves that default to the first whole UTC day at or after the floor when that day is later. A range longer than 366 inclusive days is 400 invalid_argument on from.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -2394,7 +2394,7 @@
     },
     "/chain/nodes/count": {
       "get": {
-        "description": "Returns the validator and non-validator node counts read live from the gateway.\nThis is a single-entity read and is not paged.\n\n- **Fields:** Validators come from the node's validator set, and non-validators are the peer count above that (both JSON numbers). `meta_data.parts.self` records `source: live`.",
+        "description": "Returns the validator and non-validator node counts read live from the node.\nThis is a single-entity read and is not paged.\n\n- **Fields:** Validators come from the node's validator set, and non-validators are the peer count above that (both JSON numbers). `meta_data.parts.self` records `source: live`.",
         "summary": "Count nodes",
         "parameters": [],
         "responses": {
@@ -3078,7 +3078,7 @@
     },
     "/health": {
       "get": {
-        "description": "Returns the status of this network's node as reported by its gateway: chain id, the node's own `healthy` flag, whether it is syncing, and the latest block's height, time, and age in milliseconds.\nThis is a single-entity read (not paged); no key is needed, and an `Authorization` header (valid or not) does not change the answer.\n\n- **Unhealthy nodes and caching:** A node that reports itself unhealthy still returns 200 with `healthy: false`. The response is `Cache-Control: no-store`.",
+        "description": "Returns the status of this network's node: chain id, the node's own `healthy` flag, whether it is syncing, and the latest block's height, time, and age in milliseconds.\nThis is a single-entity read (not paged); no key is needed, and an `Authorization` header (valid or not) does not change the answer.\n\n- **Unhealthy nodes and caching:** A node that reports itself unhealthy still returns 200 with `healthy: false`. The response is `Cache-Control: no-store`.",
         "summary": "Network status",
         "parameters": [
           {
@@ -5294,7 +5294,7 @@
     },
     "/markets/{id}/snapshots": {
       "get": {
-        "description": "Returns a market's order book snapshots as a cursor-paged list (`mode=raw`, default) or a bounded chart window (`mode=chart`).\nIn `mode=raw`, pages use an opaque exclusive keyset `cursor` over `(block_height, id)` (default `order=desc`).\n\n- **Bounds:** `from_block`/`to_block` and `from_timestamp`/`to_timestamp` are mutually exclusive; a 0 or blank bound means no bound, while any set pair is still validated as a range.\n- **Fields and history floor:** `yes_volume` and `no_volume` are JSON numbers when they fit a safe integer and decimal strings when they do not, on both modes. A finite history window excludes every snapshot older than the floor, including one a cursor or an explicit `from_timestamp` or block range would otherwise reach.",
+        "description": "Returns a market's order book snapshots as a cursor-paged list (`mode=raw`, default) or a bounded chart window (`mode=chart`).\nIn `mode=raw`, pages use an opaque exclusive keyset `cursor` over `(block_height, id)` (default `order=desc`).\n\n- **Bounds:** `from_block`/`to_block` and `from_timestamp`/`to_timestamp` are mutually exclusive, and a pair whose start is above its end is 400. On `mode=raw`, 0 means no bound, so an end of 0 is 400 beside a start above 0. `mode=chart` needs both bounds and reads 0 as a value.\n- **Fields and history floor:** `yes_volume` and `no_volume` are JSON numbers when they fit a safe integer and decimal strings when they do not, on both modes. A finite history window excludes every snapshot older than the floor, including one a cursor or an explicit `from_timestamp` or block range would otherwise reach.",
         "summary": "Market snapshots",
         "parameters": [
           {
@@ -5315,7 +5315,7 @@
             }
           },
           {
-            "description": "Start block height (0 or blank means no bound). Mutually exclusive with from_timestamp/to_timestamp.",
+            "description": "Start block height. On mode=raw, 0 or blank means no lower bound. Mutually exclusive with from_timestamp/to_timestamp.",
             "name": "from_block",
             "in": "query",
             "schema": {
@@ -5323,7 +5323,7 @@
             }
           },
           {
-            "description": "End block height (0 or blank means no bound). Mutually exclusive with from_timestamp/to_timestamp.",
+            "description": "End block height. On mode=raw, leave it out for no upper bound. Mutually exclusive with from_timestamp/to_timestamp.",
             "name": "to_block",
             "in": "query",
             "schema": {
@@ -5331,7 +5331,7 @@
             }
           },
           {
-            "description": "Start Unix seconds (0 or blank means no bound). Mutually exclusive with from_block/to_block.",
+            "description": "Start Unix seconds. Needs to_timestamp. On mode=raw, 0 or blank means no lower bound. Mutually exclusive with from_block/to_block.",
             "name": "from_timestamp",
             "in": "query",
             "schema": {
@@ -5339,7 +5339,7 @@
             }
           },
           {
-            "description": "End Unix seconds (0 or blank means no bound). Mutually exclusive with from_block/to_block.",
+            "description": "End Unix seconds. Required when from_timestamp is sent. Mutually exclusive with from_block/to_block.",
             "name": "to_timestamp",
             "in": "query",
             "schema": {
