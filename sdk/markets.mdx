@@ -197,8 +197,6 @@ Each market has an id. You use it in every other call. The question line shows t
 | Offset | `offset` | `offset` | `Offset` | How many to skip. |
 | Market id | `queryId` | `query_id` | `QueryID` | The market's id. |
 
-Python's own docs say `settled_filter=True` returns unsettled markets. It does not. All three SDKs treat `true` as settled, as the run above shows.
-
 ## Create a market
 
 Creating a market costs a fee paid in \$TRUF to the block leader. The amount is in the [network fees table](/reference/fact-sheet#network-fees). Collateral is set when you create the market.

@@ -82,7 +82,7 @@ sudo apt-get install -y nodejs
 mkdir -p ~/tn-js && cd ~/tn-js
 [ -f package.json ] || npm init -y
 npm pkg set type=module
-npm install @trufnetwork/sdk-js@0.7.21 ethers
+npm install @trufnetwork/sdk-js@0.7.22 ethers
 node --version
 ```
 
@@ -94,7 +94,7 @@ brew install node
 mkdir -p ~/tn-js && cd ~/tn-js
 [ -f package.json ] || npm init -y
 npm pkg set type=module
-npm install @trufnetwork/sdk-js@0.7.21 ethers
+npm install @trufnetwork/sdk-js@0.7.22 ethers
 node --version
 ```
 
@@ -107,14 +107,16 @@ Your project is `~/tn-js`. The `type=module` setting lets you save programs as p
 
 The Python SDK needs Python 3.12. It is not on PyPI. It ships prebuilt wheels for Python 3.12 only, on these platforms:
 
-| Platform | Prebuilt wheel |
+| Platform | Wheel file name ends in |
 | --- | --- |
-| Linux on x86-64 (Intel and AMD) | Yes |
-| macOS on Apple silicon | Yes |
-| Linux on ARM (aarch64) | No. [Build from source](#build-the-python-sdk-from-source). |
-| macOS on an Intel Mac | No. [Build from source](#build-the-python-sdk-from-source). |
+| Linux on x86-64 (Intel and AMD) | `manylinux_2_28_x86_64.whl` |
+| Linux on ARM (aarch64) | `manylinux_2_28_aarch64.whl` |
+| macOS on Apple silicon | `macosx_11_0_arm64.whl` |
+| macOS on an Intel Mac | `macosx_11_0_x86_64.whl` |
 
-Ubuntu 22.04 does not ship Python 3.12, so the Ubuntu block adds the deadsnakes repository when it needs to. The block also installs `libpython3.12`, which the wheel loads.
+The Linux wheels need glibc 2.28 or later, which Ubuntu 22.04 and 24.04 have. There is no wheel for Windows, for Alpine and other musl-based Linux, or for Python 3.13 and later.
+
+Ubuntu 22.04 does not ship Python 3.12, so the Ubuntu block adds the deadsnakes repository when it needs to. Both blocks pick the wheel for your processor.
 
 <Tabs>
 <Tab title="Ubuntu">
@@ -127,14 +129,10 @@ if ! apt-cache show python3.12 >/dev/null 2>&1; then
   sudo add-apt-repository -y ppa:deadsnakes/ppa
   sudo apt-get update
 fi
-sudo apt-get install -y python3.12 python3.12-venv libpython3.12-dev
+sudo apt-get install -y python3.12 python3.12-venv
 mkdir -p ~/tn-py && cd ~/tn-py
 python3.12 -m venv .venv
-if [ "$(uname -m)" = x86_64 ]; then
-  .venv/bin/pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-linux_x86_64.whl
-else
-  echo "No prebuilt wheel for $(uname -m). Build from source, below."
-fi
+.venv/bin/pip install "https://github.com/trufnetwork/sdk-py/releases/download/v0.7.15/trufnetwork_sdk_py-0.7.15-cp312-cp312-manylinux_2_28_$(uname -m).whl"
 .venv/bin/python -c "import trufnetwork_sdk_py; print('sdk ok')"
 ```
 
@@ -145,11 +143,7 @@ fi
 brew install python@3.12
 mkdir -p ~/tn-py && cd ~/tn-py
 "$(brew --prefix python@3.12)/bin/python3.12" -m venv .venv
-if [ "$(uname -m)" = arm64 ]; then
-  .venv/bin/pip install https://github.com/trufnetwork/sdk-py/releases/download/v0.7.14/trufnetwork_sdk_py-0.7.14-cp312-cp312-macosx_11_0_arm64.whl
-else
-  echo "No prebuilt wheel for an Intel Mac. Build from source, below."
-fi
+.venv/bin/pip install "https://github.com/trufnetwork/sdk-py/releases/download/v0.7.15/trufnetwork_sdk_py-0.7.15-cp312-cp312-macosx_11_0_$(uname -m).whl"
 .venv/bin/python -c "import trufnetwork_sdk_py; print('sdk ok')"
 ```
 
@@ -160,7 +154,7 @@ Your project is `~/tn-py`. The SDK lives in its virtual environment, so you run 
 
 ### Build the Python SDK from source
 
-Do this only if the table above says there is no wheel for your machine. It installs Go first, so run the [Go block](#go) before it. The build takes a few minutes.
+Skip this if you installed a wheel. Do it only if you want to compile the SDK yourself. The build needs Go, so run the [Go block](#go) first. The build takes a few minutes.
 
 <Tabs>
 <Tab title="Ubuntu">
@@ -180,9 +174,9 @@ go install golang.org/x/tools/cmd/goimports@latest
 mkdir -p ~/tn-py && cd ~/tn-py
 python3.12 -m venv .venv
 rm -rf sdk-py-src
-git clone --depth 1 --branch v0.7.14 https://github.com/trufnetwork/sdk-py.git sdk-py-src
+git clone --depth 1 --branch v0.7.15 https://github.com/trufnetwork/sdk-py.git sdk-py-src
 .venv/bin/pip install setuptools wheel setuptools-scm pybindgen
-PATH="$PWD/.venv/bin:$PATH" GOTOOLCHAIN=go1.25.3 .venv/bin/pip install --no-build-isolation ./sdk-py-src
+PATH="$PWD/.venv/bin:$PATH" GOFLAGS= GOTOOLCHAIN=go1.25.3 .venv/bin/pip install --no-build-isolation ./sdk-py-src
 .venv/bin/python -c "import trufnetwork_sdk_py; print('sdk ok')"
 ```
 
@@ -197,16 +191,16 @@ go install golang.org/x/tools/cmd/goimports@latest
 mkdir -p ~/tn-py && cd ~/tn-py
 "$(brew --prefix python@3.12)/bin/python3.12" -m venv .venv
 rm -rf sdk-py-src
-git clone --depth 1 --branch v0.7.14 https://github.com/trufnetwork/sdk-py.git sdk-py-src
+git clone --depth 1 --branch v0.7.15 https://github.com/trufnetwork/sdk-py.git sdk-py-src
 .venv/bin/pip install setuptools wheel setuptools-scm pybindgen
-PATH="$PWD/.venv/bin:$PATH" GOTOOLCHAIN=go1.25.3 .venv/bin/pip install --no-build-isolation ./sdk-py-src
+PATH="$PWD/.venv/bin:$PATH" GOFLAGS= GOTOOLCHAIN=go1.25.3 .venv/bin/pip install --no-build-isolation ./sdk-py-src
 .venv/bin/python -c "import trufnetwork_sdk_py; print('sdk ok')"
 ```
 
 </Tab>
 </Tabs>
 
-The Ubuntu block was built and tested on x86-64. The ARM build uses the same commands, but it was not run on ARM hardware. The macOS block was not run. Why Go 1.24.1 for `gopy`: the `gopy` v0.4.10 tool does not compile on newer Go releases.
+The Ubuntu block was built and tested on x86-64. The ARM build uses the same commands, but it was not run on ARM hardware. The macOS block was not run. Why Go 1.24.1 for `gopy`: the `gopy` v0.4.10 tool does not compile on newer Go releases. The empty `GOFLAGS` stops the build from changing `go.sum` in the clone. With that change, `pip` rejects the finished wheel because its version no longer matches.
 
 ## Go
 
@@ -230,7 +224,7 @@ sudo mkdir -p /usr/local/bin
 sudo ln -sf /usr/local/go/bin/go /usr/local/bin/go
 mkdir -p ~/tn-go && cd ~/tn-go
 [ -f go.mod ] || go mod init tn-go
-go get github.com/trufnetwork/sdk-go@v0.7.10
+go get github.com/trufnetwork/sdk-go@v0.7.11
 go version
 ```
 
@@ -403,9 +397,7 @@ The balance is in wei, so `1000000000000000000` is 1 token. A balance of 0 is fi
 | `connect ECONNREFUSED` or `connection refused` | Nothing is listening at `TN_NODE_URL`. | Start your node and check the URL. See the [node quickstart](/node/quickstart). |
 | `Chain ID mismatch` (JavaScript) | You passed a chain id that does not match the node. | Use `getDefaultChainId(endpoint)`, as in the example. |
 | `Insufficient balance` on a write | The wallet holds too little of the fee token. | [Get test tokens](/quickstart#2-get-free-test-tokens), then check the balance with the program above. |
-| `ImportError: libpython3.12.so.1.0` | The Python wheel cannot find the Python library. | Install it: `sudo apt-get install -y libpython3.12-dev`. |
 | `missing go.sum entry` | `GOFLAGS` is not set in this terminal. | Run `. ~/tn-env.sh`, then run the program again. |
-| `No prebuilt wheel` | You are on Linux ARM or an Intel Mac. | [Build from source](#build-the-python-sdk-from-source). |
 
 ## Next
 

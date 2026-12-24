@@ -63,7 +63,7 @@ Find the message you see in the table for its area. Each row gives the cause, th
 | `Attestation fee (40 TRUF) exceeds caller max_fee limit` | `maxFee` is below the fee. | Raise `maxFee`. | [Attestations](/sdk/attestations) |
 | The request is refused for its arguments. The page gives no exact message. | The action is not allowed, it returns many rows, or its first two arguments do not start with the provider and stream ID. | Use an allowed single-row action, and match the first two arguments to the provider and stream ID. | [Attestations](/sdk/attestations) |
 | The signed payload is not found. The page gives no exact message. | The node has not signed yet. | Wait a few seconds, and ask again. | [Attestations](/sdk/attestations) |
-| `type error: action "list_attestations" expected argument 2 to be of type text` (Python and Go) | `list_attestations` in these SDK versions does not match the node. | Keep the request ID from your request. JavaScript's `listAttestations` works. | [Attestations](/sdk/attestations) |
+| `type error: action "list_attestations" expected argument 2 to be of type text` (Python and Go) | sdk-go before v0.7.11 and sdk-py before v0.7.15 send the wrong arguments for this call. | Install the version in [Set up the SDK](/sdk/setup). | [Attestations](/sdk/attestations) |
 
 ## Bridging
 
