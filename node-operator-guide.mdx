@@ -177,7 +177,7 @@ Check `chain_id` in `genesis.json` before you start a node. A node set up agains
 
 ### Optional extensions
 
-Two extensions run inside `kwild`. Both affect only your node, not the network. Set them in `config.toml` and restart `kwild`. All values are strings.
+Two extensions run inside `kwild`. Both affect only your node, not the network. Set them in `config.toml` and restart `kwild`. With Docker Compose, run `docker compose restart tn-node`, because `docker compose up -d` does not restart a running node when only `config.toml` changed. All values are strings.
 
 **`tn_cache`** stores the results of expensive stream queries on your node. It is off by default. Keep it off for now, because the next release changes how it works. If you turned it on, remove the whole `[extensions.tn_cache]` section and restart `kwild`.
 
@@ -337,7 +337,7 @@ Compose runs PostgreSQL, the roles script and the node as one stack, on any mach
   </Step>
 
   <Step title="Start the stack">
-    The release tag goes in a `.env` file in the same folder. This block looks up the newest tag, saves it and starts the stack. Run it again to restart.
+    The release tag goes in a `.env` file in the same folder. This block looks up the newest tag, saves it and starts the stack. Run it again to start a stopped stack.
 
     ```bash
     cd ~/truf-node
