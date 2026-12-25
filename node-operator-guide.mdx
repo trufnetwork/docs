@@ -177,28 +177,9 @@ Check `chain_id` in `genesis.json` before you start a node. A node set up agains
 
 ### Optional extensions
 
-Two extensions run inside `kwild`. Both affect only your node, not the network. Set them in `config.toml` and restart `kwild`. All values are strings.
+Two extensions run inside `kwild`. Both affect only your node, not the network. Set them in `config.toml` and restart `kwild`. With Docker Compose, run `docker compose restart tn-node`, because `docker compose up -d` does not restart a running node when only `config.toml` changed. All values are strings.
 
-**`tn_cache`** caches expensive stream queries, so reads on deep composed streams are as fast as on simple ones. It is off by default. It is not used when a query sets `frozen_at` or `base_time`.
-
-```toml
-[extensions.tn_cache]
-enabled = "true"
-resolution_schedule = "0 0 * * *"   # when to look for new streams that match a wildcard
-max_block_age = "1h"                # pause refreshes while the node is behind by more than this
-streams_inline = '''
-[
-  {
-    "data_provider": "0x4710a8d8f0d845da110086812a32de6d90d7ff5c",
-    "stream_id": "stai0000000000000000000000000000",
-    "cron_schedule": "0 * * * *",
-    "include_children": true
-  }
-]
-'''
-```
-
-Each entry names a stream and a five-field cron schedule for how often to refresh it. Use `streams_inline` or `streams_csv_file`, never both. A CSV file has the columns `data_provider`, `stream_id`, `cron_schedule`, and optionally `from`, `include_children` and `base_time`. Its path is relative to the node directory. A `stream_id` of `*` caches every stream of that provider.
+**`tn_cache`** stores the results of expensive stream queries on your node. It is off by default. Keep it off for now, because the next release changes how it works. If you turned it on, remove the whole `[extensions.tn_cache]` section and restart `kwild`.
 
 **`tn_vacuum`** reclaims disk space with `pg_repack` on a block interval. It runs as the `tn_repack` role the roles script creates.
 
@@ -356,7 +337,7 @@ Compose runs PostgreSQL, the roles script and the node as one stack, on any mach
   </Step>
 
   <Step title="Start the stack">
-    The release tag goes in a `.env` file in the same folder. This block looks up the newest tag, saves it and starts the stack. Run it again to restart.
+    The release tag goes in a `.env` file in the same folder. This block looks up the newest tag, saves it and starts the stack. Run it again to start a stopped stack.
 
     ```bash
     cd ~/truf-node
