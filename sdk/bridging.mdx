@@ -129,6 +129,18 @@ func main() {
 		fmt.Println(bridge, wei, "wei")
 	}
 
+	// Past deposits and withdrawals on one bridge
+	limit := 5
+	history, err := client.GetHistory(ctx, types.GetHistoryInput{
+		BridgeIdentifier: "hoodi_tt",
+		Wallet:           address,
+		Limit:            &limit,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("history entries:", len(history))
+
 	// Withdrawals that are ready to claim on Ethereum
 	proofs, err := client.GetWithdrawalProof(ctx, types.GetWithdrawalProofInput{
 		BridgeIdentifier: "hoodi_tt",
@@ -168,28 +180,29 @@ This is a real testnet run with a funded wallet. Your numbers will differ:
 <CodeGroup>
 
 ```text JavaScript
-hoodi_tt 1359.0
-hoodi_tt2 5874.0
+hoodi_tt 1384.999999999998490024
+hoodi_tt2 5997.6
 history entries: 5
-claimable withdrawals: 1
+claimable withdrawals: 2
 ```
 
 ```text Python
-hoodi_tt 1359.0
-hoodi_tt2 5874.0
+hoodi_tt 1384.9999999999984
+hoodi_tt2 5997.6
 history entries: 5
-claimable withdrawals: 1
+claimable withdrawals: 2
 ```
 
 ```text Go
-hoodi_tt 1359000000000000000000 wei
-hoodi_tt2 5874000000000000000000 wei
-claimable withdrawals: 1
+hoodi_tt 1384999999999998490024 wei
+hoodi_tt2 5997600000000000000000 wei
+history entries: 5
+claimable withdrawals: 2
 ```
 
 </CodeGroup>
 
-Balances are in wei: divide by 10 to the power 18 for whole tokens. Go prints the raw wei. The Go program leaves out the history read, because `GetHistory` in sdk-go v0.7.10 fails against the testnet node with `failed to scan row into struct BridgeHistory: unexpected scan type: *uint64`. `history` lists deposits and withdrawals with their status. A withdrawal moves from pending to completed, then to claimed.
+Balances are in wei: divide by 10 to the power 18 for whole tokens. Go prints the raw wei. `history` lists deposits and withdrawals with their status. A withdrawal moves from pending to completed, then to claimed.
 
 | Read | JavaScript | Python | Go |
 | --- | --- | --- | --- |

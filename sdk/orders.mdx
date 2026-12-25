@@ -260,7 +260,7 @@ Collateral is a token you hold on the network. A market's bridge decides which o
 
 ### Buy and cancel
 
-The program bids 10 cents a share for 20 YES shares, shows it in your positions, and cancels it. The JavaScript program stops before the cancel, for the reason in the notes below.
+The program bids 10 cents a share for 20 YES shares, shows it in your positions, and cancels it.
 
 <CodeGroup>
 
@@ -294,9 +294,14 @@ for (const p of await orderbook.getUserPositions()) {
   console.log(p.queryId, p.outcome ? "YES" : "NO", p.price, p.amount);
 }
 
-// 3. Cancelling a buy order is not possible in sdk-js 0.7.21. Its cancelOrder
-// would need to send -10, which the encoder rejects. See the notes below.
-// Cancelling a sell order, which has a positive price, works.
+// 3. Cancel it. Pass the order's price with its sign: -10 for this buy order.
+const cancel = await orderbook.cancelOrder({
+  queryId: market.id,
+  outcome: true,
+  price: -10,
+});
+await client.waitForTx(cancel.data.tx_hash);
+console.log("order cancelled");
 ```
 
 ```python Python
@@ -600,14 +605,13 @@ Save the program as `~/tn-js/orders-split.js`, `~/tn-py/orders-split.py` or `~/t
 Notes:
 
 - To cancel a buy order placed at 10 cents, pass `-10`. You cannot cancel a holding (price 0).
-- **JavaScript cannot cancel a buy order.** `cancelOrder({ price: -10 })` fails in sdk-js 0.7.21 with `Number out of bounds for safe integer representation`, because the encoder only takes non-negative integers. It cancels sell orders, which have a positive price. To cancel a buy order, use the Python or Go SDK.
 - Python and Go `place` calls wait on the node only when you ask. The examples wait.
 - Matching and the trade price are explained in [trading orders](/trading/orders).
-- To change an order's price or size in one step, use `changeBid` and `changeAsk` (`change_bid`, `change_ask`, `ChangeBid`, `ChangeAsk`).
+- To change an order's price or size in one step, use `changeBid` and `changeAsk` (`change_bid`, `change_ask`, `ChangeBid`, `ChangeAsk`). The old and new prices of a bid are negative, as in a cancel.
 
 ### What you get back
 
-The calls return a transaction. If the node accepts it, your positions change. This is the real output on testnet for the buy program. It lists every position of the wallet, with the market, the side, the price and the shares. A negative price is a buy order, a positive price is a sell order and 0 is shares held. Your list will differ. The JavaScript program stops before the cancel, as the notes above explain.
+The calls return a transaction. If the node accepts it, your positions change. This is the real output on testnet for the buy program. It lists every position of the wallet, with the market, the side, the price and the shares. A negative price is a buy order, a positive price is a sell order and 0 is shares held. Your list will differ. The JavaScript output comes from a run without the cancel step. The program now also prints `order cancelled`.
 
 <CodeGroup>
 
