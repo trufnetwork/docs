@@ -17,6 +17,14 @@ The docs are relaunched with a new structure. The highlights:
 
 </Update>
 
+<Update label="December 25, 2026" description="JavaScript SDK v0.7.23">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.23). Inserts up to 10 records for one 1 \$TRUF fee. Before, `insertRecords` cost 1 \$TRUF per record. It now throws an error for more than 10 records. Use the new `insertAll` for those: it sends one transaction per 10 records.
+
+`waitForTx` now returns only when the transaction is in a block, and throws when it failed there. A transaction that takes longer than the timeout throws `Transaction failed: Timeout`. It can still go through, so wait for it again before you send it again.
+
+</Update>
+
 <Update label="December 18, 2026" description="JavaScript SDK v0.7.22">
 
 [Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.22). Cancels buy orders and changes bids, from your own wallet or through an agent wallet. The examples attest a single record, because the node refuses actions that return many.
