@@ -237,7 +237,7 @@ Save the program as `~/tn-js/publish.js`, `~/tn-py/publish.py` or `~/tn-go/publi
 Notes:
 
 - You own the streams you create. In Python and Go, the data provider for your own streams is your address, which the client fills in or reads from `Address()`.
-- Insert in batches: the fee is per transaction, not per record.
+- Insert in batches: the fee is per transaction, not per record. One transaction carries up to 10 records. For more, use `insertAll` in JavaScript or `BulkInserter` in Python and Go: they send one transaction per 10 records. JavaScript SDK versions before 0.7.23 pay the fee for each record.
 - `waitForTx` (JavaScript), `WaitForTx` (Go) and the default `wait=True` (Python) hold until the node has confirmed the transaction. Wait for a stream to exist before you write to it.
 - **Go does not raise an error for a transaction that failed.** `WaitForTx` returns normally, and the failure is in `resp.Result.Code` and `resp.Result.Log`. The example checks them.
 
