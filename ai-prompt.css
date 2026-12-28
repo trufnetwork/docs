@@ -21,15 +21,27 @@
   #truf-ai-btn { bottom: 88px; right: 14px; }
 }
 #truf-ai-btn.truf-ai-inline {
-  position: static;
+  position: absolute;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  left: calc(100% + 8px);
   z-index: auto;
-  margin-right: 8px;
   padding: 0 12px;
   height: 32px;
   border-radius: 6px;
   font-size: 14px;
   box-shadow: none;
   white-space: nowrap;
+}
+/* Mintlify styles the menu's children as one joined control: it rounds only the
+   last one and draws a divider before each. This button is not part of it. */
+button:has(+ #truf-ai-btn.truf-ai-inline) { border-radius: 0 6px 6px 0; }
+#truf-ai-btn.truf-ai-inline::before, #truf-ai-btn.truf-ai-inline::after { content: none; }
+/* From 47rem, Mintlify puts "Copy page" at the right edge of the title row. */
+@media (min-width: 47rem) {
+  #truf-ai-btn.truf-ai-inline { right: calc(100% + 8px); left: auto; }
+  :has(> #truf-ai-btn.truf-ai-inline) { margin-left: 112px; }
 }
 
 #truf-ai-overlay {
