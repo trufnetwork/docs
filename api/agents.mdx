@@ -287,7 +287,7 @@ The allowed actions come back in `(namespace, action)` order. An action can pin 
 
 ## Read the audit log
 
-`events` is the rule's append-only log. It is paged with the standard cursor, as in [Pagination](/api/responses-and-errors#pagination). Fields an event type does not carry are `null`. The log always starts from the oldest event, and your key's history window does not cut it.
+`events` is the rule's append-only log. It is paged with the standard cursor, as in [Pagination](/api/responses-and-errors#pagination). Fields an event type does not carry are `null`. The log always starts from the oldest event and has no time filter, so a key with a finite history window is refused with `429` on `history_window` and cannot read the log.
 
 ## Writing
 
