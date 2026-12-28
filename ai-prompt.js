@@ -85,6 +85,8 @@
 
   // Show the button next to the page's "Copy page" menu. Pages without that menu,
   // and the moment before it renders, keep the floating button.
+  // The button goes inside the menu's own box and the CSS places it beside that box,
+  // so its position does not depend on how Mintlify lays out the page header.
   function findCopyGroup() {
     var btns = document.querySelectorAll('button');
     for (var i = 0; i < btns.length; i++) {
@@ -96,8 +98,8 @@
   function place() {
     if (!button) return;
     var group = findCopyGroup();
-    if (group && group.parentElement) {
-      if (button.nextSibling !== group) group.parentElement.insertBefore(button, group);
+    if (group) {
+      if (button.parentElement !== group) group.appendChild(button);
       button.classList.add('truf-ai-inline');
     } else if (!button.isConnected || (button.classList.contains('truf-ai-inline') && !group)) {
       button.classList.remove('truf-ai-inline');
