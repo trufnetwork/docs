@@ -391,7 +391,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency; on page_size send a smaller limit or use a key with a larger page size; on scan_depth (offset+limit+1 checked before the call) a smaller limit can read a few more rows, but reading deeper than your key's scan_depth needs a key with a larger scan_depth; history_window needs a key with a full history window",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency; on page_size send a smaller limit or use a key with a larger page size; on scan_depth a smaller limit can read a few more rows, but reading deeper than your key's scan_depth needs a key with a larger scan_depth",
             "content": {
               "application/json": {
                 "schema": {
@@ -433,11 +433,11 @@
     },
     "/agents/wallets": {
       "get": {
-        "description": "Lists agent wallets (or rules created by an agent) filtered by exactly one of `owner`, `rule`, or `restricted`.\nPages use an opaque exclusive `cursor` over the node's offset (`meta_data.cursor`, null on the last page).\n\n- **Item shape:** Every item has the same shape (`maa_address`, `rule_id`, `unrestricted_addr`, `created_at`), with null for any field the node does not return and bare lowercase hex for addresses. A filter matching nothing returns an empty array with a null cursor, not 404.\n- **History floor, versioning, and caching:** The history window does not limit this listing: items are wallets and rules that exist now, ordered by `created_at` (a block height), so a finite window returns them regardless of `created_at`. `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`, and `data_version` covers that height. The response is `Cache-Control: no-store`.",
+        "description": "Lists agent wallets (or rules created by an agent) filtered by `owner`, `rule`, or `restricted`.\nPages use an opaque exclusive `cursor` over the node's offset (`meta_data.cursor`, null on the last page).\n\n- **Filter:** Exactly one of `owner`, `rule`, or `restricted` is required; the three are mutually exclusive, so none set (`exactly one of owner, rule, or restricted is required`) or more than one set (`owner, rule, and restricted are mutually exclusive`) is 400 without `error.details.field`.\n- **Item shape:** Every item has the same shape (`maa_address`, `rule_id`, `unrestricted_addr`, `created_at`), with null for any field the node does not return and bare lowercase hex for addresses. A filter matching nothing returns an empty array with a null cursor, not 404.\n- **History floor, versioning, and caching:** The history window does not limit this listing: items are wallets and rules that exist now, ordered by `created_at` (a block height), so a finite window returns them regardless of `created_at`. `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`, and `data_version` covers that height. The response is `Cache-Control: no-store`.",
         "summary": "Agent wallets",
         "parameters": [
           {
-            "description": "Owner/funder address with an optional 0x prefix. Returns wallets funded by this owner. Exactly one of owner, rule, or restricted is required.",
+            "description": "Owner/funder address with an optional 0x prefix. Returns wallets funded by this owner.",
             "name": "owner",
             "in": "query",
             "schema": {
@@ -445,7 +445,7 @@
             }
           },
           {
-            "description": "Rule id: 32 bytes of hex with an optional 0x prefix (not an address). Returns wallets funded under this rule, with rule_id echoed on every item. Exactly one of owner, rule, or restricted is required.",
+            "description": "Rule id: 32 bytes of hex with an optional 0x prefix (not an address). Returns wallets funded under this rule, with rule_id echoed on every item.",
             "name": "rule",
             "in": "query",
             "schema": {
@@ -453,7 +453,7 @@
             }
           },
           {
-            "description": "Restricted agent address with an optional 0x prefix. Returns the rules the agent created (carrying rule_id and created_at, leaving maa_address and unrestricted_addr null). Exactly one of owner, rule, or restricted is required.",
+            "description": "Restricted agent address with an optional 0x prefix. Returns the rules the agent created (carrying rule_id and created_at, leaving maa_address and unrestricted_addr null).",
             "name": "restricted",
             "in": "query",
             "schema": {
@@ -505,7 +505,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix, except when none of owner, rule, or restricted is set (exactly one of owner, rule, or restricted is required) or more than one is set (owner, rule, and restricted are mutually exclusive)",
+            "description": "invalid_argument: error.details.field names the field to fix when a single parameter is invalid",
             "content": {
               "application/json": {
                 "schema": {
@@ -555,7 +555,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, offset+limit+1 above scan_depth, or rate/concurrency); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -2252,7 +2252,7 @@
         "summary": "List a wallet's transaction fee rows",
         "parameters": [
           {
-            "description": "Required wallet address with an optional 0x prefix; counts toward wallet_scope. Absent or empty is 400 on wallet. With a wallet-bound credential from POST credentials/wallet naming that same bound wallet, the history window does not apply.",
+            "description": "Required wallet address with an optional 0x prefix; counts toward wallet_scope. Absent or empty is 400 on wallet.",
             "name": "wallet",
             "in": "query",
             "required": true,
@@ -2305,7 +2305,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix (such as absent or empty wallet on wallet)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -2355,7 +2355,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, limit + 1 per side above scan_depth, or rate/concurrency); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -2397,11 +2397,11 @@
     },
     "/chain/fees/daily": {
       "get": {
-        "description": "Returns per-day protocol fee totals over a UTC date window (not a paged list, so there is no `cursor`).\n\n- **Fields:** Amounts stay decimal strings; `event_count` and coverage row counts stay JSON numbers.\n- **Bounds and versioning:** The inclusive number of days from `from` to `to` is bounded by `scan_depth` and capped at 366 days for every key. `data_version` changes whenever the returned days change.",
+        "description": "Returns per-day protocol fee totals over a UTC date window (not a paged list, so there is no `cursor`).\n\n- **Fields:** Amounts stay decimal strings; `event_count` and coverage row counts stay JSON numbers.\n- **Bounds and versioning:** The inclusive number of days from `from` to `to` is bounded by `scan_depth`. `data_version` changes whenever the returned days change.",
         "summary": "Daily protocol fees",
         "parameters": [
           {
-            "description": "First day, YYYY-MM-DD UTC. Defaults to 29 days before to; a finite history window moves that default to the first whole UTC day at or after the floor when that day is later. A range longer than 366 inclusive days is 400 invalid_argument on from.",
+            "description": "First day, YYYY-MM-DD UTC. Defaults to 29 days before to; a finite history window moves that default to the first whole UTC day at or after the floor when that day is later. A range longer than 366 inclusive days is 400 invalid_argument on from. The cap applies to every key.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -2461,7 +2461,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix (including a range exceeding 366 inclusive days on from)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -2501,7 +2501,7 @@
             }
           },
           "412": {
-            "description": "failed_precondition: data_version is stale (changes whenever returned days change); re-read without the pin",
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
             "content": {
               "application/json": {
                 "schema": {
@@ -2511,7 +2511,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency; on scan_depth (inclusive days from `from` to `to`) ask for fewer days or use a key with a larger scan_depth; on history_window send a later `from` or use a key with a full history window",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency; on scan_depth ask for fewer days or use a key with a larger scan_depth; on history_window send a later `from` or use a key with a full history window",
             "content": {
               "application/json": {
                 "schema": {
@@ -2713,7 +2713,7 @@
             }
           },
           {
-            "description": "Sender wallet address with an optional 0x prefix. With a wallet-bound credential from POST credentials/wallet naming that same bound wallet, the history window does not apply.",
+            "description": "Sender wallet address with an optional 0x prefix.",
             "name": "sender",
             "in": "query",
             "schema": {
@@ -2757,7 +2757,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix (including unaccepted offset)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -3734,7 +3734,7 @@
             }
           },
           "412": {
-            "description": "failed_precondition: data_version is stale (including after a newer snapshot or metadata change); re-read without the pin",
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
             "content": {
               "application/json": {
                 "schema": {
@@ -3999,7 +3999,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix: invalid query_ids format/count/duplicate, or buckets of different markets (query_ids names buckets of different markets)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -4059,7 +4059,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (each id counts as 1 toward scan_depth; send fewer ids); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (send fewer ids); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4662,7 +4662,7 @@
     },
     "/markets/participants/{wallet}/collateral": {
       "get": {
-        "description": "Returns a wallet's live locked collateral on one bridge, read from the node.\nThis is a single-entity read and is not paged (`meta_data.cursor` is null).\n\n- **Fields:** `total_locked` is `buy_orders_locked` plus `shares_value`. `buy_orders_locked` is collateral held by open buy orders on that bridge, and `shares_value` values holdings and open sells at $1.00 a share (counting both shares of a split-minted YES and NO pair, as on the node, so a paired holding reads twice the collateral that backs it). All three are the bridge's token base units as decimal text, never JSON numbers.\n- **Locked vs free balance:** This is locked collateral only; free balance is returned by the bridge balance route. A wallet that never traded returns 200 with zeros, as the node answers.\n- **Limits, history floor, versioning, and caching:** Counts as 1 toward your key's `scan_depth` and names one wallet toward `wallet_scope`. A finite `history_window` does not bound this point-in-time read. `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`. The response is `Cache-Control: no-store`.",
+        "description": "Returns a wallet's live locked collateral on one bridge, read from the node.\nThis is a single-entity read and is not paged (`meta_data.cursor` is null).\n\n- **Fields:** `total_locked` is `buy_orders_locked` plus `shares_value`. `buy_orders_locked` is collateral held by open buy orders on that bridge, and `shares_value` values holdings and open sells at $1.00 a share (counting both shares of a split-minted YES and NO pair, as on the node, so a paired holding reads twice the collateral that backs it). All three are the bridge's token base units as decimal text, never JSON numbers.\n- **Locked vs free balance:** This is locked collateral only; free balance is returned by the bridge balance route. A wallet that never traded returns 200 with zeros, as the node answers.\n- **Limits, history floor, versioning, and caching:** Counts as 1 toward your key's `scan_depth`. A finite `history_window` does not bound this point-in-time read. `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`. The response is `Cache-Control: no-store`.",
         "summary": "Participant collateral",
         "parameters": [
           {
@@ -4704,7 +4704,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix (such as missing, invalid, or unknown bridge alias on bridge)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -4817,7 +4817,7 @@
             }
           },
           {
-            "description": "Collapse fills per transaction. When true, each group carries its transaction's timestamp and groups are returned newest first under data.groups.",
+            "description": "Collapse fills per transaction; each group carries its transaction's timestamp.",
             "name": "group_by_tx",
             "in": "query",
             "schema": {
@@ -5086,7 +5086,7 @@
     },
     "/markets/participants/{wallet}/positions": {
       "get": {
-        "description": "Returns a wallet's live holdings and open orders across every market, read from the node.\nThis read is not paged (`meta_data.cursor` is null and `limit` is not accepted).\n\n- **Fields:** Each row carries `query_id`, `outcome`, `price`, `amount`, and `position_type`. `price` is the node's indicator (`0` is a holding, negative is a buy order, positive is a sell order), and `position_type` restates it as `holding`, `buy_order`, or `sell_order`. `amount` is a share quantity, a JSON number when it fits a safe integer and a decimal string when it does not.\n- **Order and empty state:** Rows keep the node's order (`query_id` ascending, then `outcome`, then `price` descending). A wallet that never traded returns 200 with an empty `positions` array, not 404.\n- **Live portfolio:** This is the live portfolio, not a copy of participant orders or trades, and a finite `history_window` does not bound this point-in-time read.\n- **Limits, versioning, and caching:** Each returned row counts as 1 toward your key's `scan_depth`, and the route names one wallet toward `wallet_scope`. `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`. The response is `Cache-Control: no-store`.",
+        "description": "Returns a wallet's live holdings and open orders across every market, read from the node.\nThis read is not paged (`meta_data.cursor` is null and `limit` is not accepted).\n\n- **Fields:** Each row carries `query_id`, `outcome`, `price`, `amount`, and `position_type`. `price` is the node's indicator (`0` is a holding, negative is a buy order, positive is a sell order), and `position_type` restates it as `holding`, `buy_order`, or `sell_order`. `amount` is a share quantity, a JSON number when it fits a safe integer and a decimal string when it does not.\n- **Order and empty state:** Rows keep the node's order (`query_id` ascending, then `outcome`, then `price` descending). A wallet that never traded returns 200 with an empty `positions` array, not 404.\n- **Live portfolio:** This is the live portfolio, not a copy of participant orders or trades, and a finite `history_window` does not bound this point-in-time read.\n- **Limits, versioning, and caching:** Each returned row counts as 1 toward your key's `scan_depth`. `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`. The response is `Cache-Control: no-store`.",
         "summary": "Participant positions",
         "parameters": [
           {
@@ -5169,7 +5169,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (a wallet with more rows than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth since no limit is accepted); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (a wallet with more rows than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -5675,7 +5675,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix: invalid id (query_ids is invalid), duplicate id (query_ids repeats a market), or more than 128 distinct ids (query_ids names too many markets)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -5725,7 +5725,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (each id counts as 2 toward scan_depth; send fewer ids); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (send fewer ids); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -5903,7 +5903,7 @@
             }
           },
           "412": {
-            "description": "failed_precondition: data_version is stale (including after a settlement on the page); re-read without the pin",
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
             "content": {
               "application/json": {
                 "schema": {
@@ -5955,11 +5955,11 @@
     },
     "/markets/{id}": {
       "get": {
-        "description": "Returns one market by its query id.\nThis is a single-entity read and is not paged.\n\n- **Path matching:** Any one-segment path under `/markets` other than the literal routes (`metrics`, `discovery`, `open-interest`, `forecast`, `prices`, `rounds`) matches this route, so `/markets/participants` returns 400 on `id`.\n- **Versioning and caching:** `data_version` is the market's `created_at` height plus the sha256 of the JSON `data` and `meta_data.parts`, so a joined metadata change or settlement moves it. The response is `Cache-Control: no-store`.",
+        "description": "Returns one market by its query id.\nThis is a single-entity read and is not paged.\n\n- **Path matching:** Any one-segment path under `/markets` other than the literal routes (`metrics`, `discovery`, `open-interest`, `forecast`, `prices`, `rounds`) matches this route, so a non-integer segment such as `/markets/participants` is 400 on `id`.\n- **Versioning and caching:** `data_version` is the market's `created_at` height plus the sha256 of the JSON `data` and `meta_data.parts`, so a joined metadata change or settlement moves it. The response is `Cache-Control: no-store`.",
         "summary": "Get a market",
         "parameters": [
           {
-            "description": "Market query id. Non-integer single-segment paths under /markets (such as /markets/participants) are 400 invalid_argument on id.",
+            "description": "Market query id.",
             "name": "id",
             "in": "path",
             "required": true,
@@ -6008,7 +6008,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix (for example a non-numeric path segment like /markets/participants on id)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -6058,7 +6058,7 @@
             }
           },
           "412": {
-            "description": "failed_precondition: data_version is stale (including after a joined metadata change or settlement); re-read without the pin",
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
             "content": {
               "application/json": {
                 "schema": {
@@ -6301,7 +6301,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix (such as absent or invalid outcome)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -6351,7 +6351,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (an outcome with more levels than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth since no limit is accepted); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (an outcome with more levels than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6719,7 +6719,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix (such as absent or invalid outcome)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -6769,7 +6769,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (a book with more orders than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth since no limit is accepted); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (a book with more orders than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6853,7 +6853,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix (such as absent or invalid outcome)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -6945,7 +6945,7 @@
     },
     "/markets/{id}/snapshots": {
       "get": {
-        "description": "Returns a market's order book snapshots as a cursor-paged list (`mode=raw`, default) or a bounded chart window (`mode=chart`).\nIn `mode=raw`, pages use an opaque exclusive keyset `cursor` over `(block_height, id)` (default `order=desc`).\n\n- **Bounds:** `from_block`/`to_block` and `from_timestamp`/`to_timestamp` are mutually exclusive, and a pair whose start is above its end is 400. On `mode=raw`, 0 means no bound, so an end of 0 is 400 beside a start above 0. `mode=chart` needs both bounds and reads 0 as a value.\n- **Fields and history floor:** `yes_volume` and `no_volume` are JSON numbers when they fit a safe integer and decimal strings when they do not, on both modes. A finite history window excludes every snapshot older than the floor, including one a cursor or an explicit `from_timestamp` or block range would otherwise reach.",
+        "description": "Returns a market's order book snapshots as a cursor-paged list (`mode=raw`, default) or a bounded chart window (`mode=chart`).\nIn `mode=raw`, pages use an opaque exclusive keyset `cursor` over `(block_height, id)`.\n\n- **Bounds:** `from_block`/`to_block` and `from_timestamp`/`to_timestamp` are mutually exclusive, and a pair whose start is above its end is 400. `from_timestamp` requires `to_timestamp`, while `from_block` does not. On `mode=raw`, a 0 or blank bound is no bound, so `to_block=0` or `to_timestamp=0` alone returns every row, and an end of 0 or blank beside a start above 0 is 400. `mode=chart` needs both bounds and reads 0 as a value.\n- **Fields and history floor:** `yes_volume` and `no_volume` are JSON numbers when they fit a safe integer and decimal strings when they do not, on both modes. A finite history window excludes every snapshot older than the floor, including one a cursor or an explicit `from_timestamp` or block range would otherwise reach.",
         "summary": "Market snapshots",
         "parameters": [
           {
@@ -6966,7 +6966,7 @@
             }
           },
           {
-            "description": "Start block height. On mode=raw, 0 or blank means no lower bound. Mutually exclusive with from_timestamp/to_timestamp.",
+            "description": "Start block height.",
             "name": "from_block",
             "in": "query",
             "schema": {
@@ -6974,7 +6974,7 @@
             }
           },
           {
-            "description": "End block height. On mode=raw, leave it out for no upper bound. Mutually exclusive with from_timestamp/to_timestamp.",
+            "description": "End block height.",
             "name": "to_block",
             "in": "query",
             "schema": {
@@ -6982,7 +6982,7 @@
             }
           },
           {
-            "description": "Start Unix seconds. Needs to_timestamp. On mode=raw, 0 or blank means no lower bound. Mutually exclusive with from_block/to_block.",
+            "description": "Start Unix seconds.",
             "name": "from_timestamp",
             "in": "query",
             "schema": {
@@ -6990,7 +6990,7 @@
             }
           },
           {
-            "description": "End Unix seconds. Required when from_timestamp is sent. Mutually exclusive with from_block/to_block.",
+            "description": "End Unix seconds.",
             "name": "to_timestamp",
             "in": "query",
             "schema": {
@@ -6998,7 +6998,7 @@
             }
           },
           {
-            "description": "asc or desc (raw only, default desc; rejected on chart).",
+            "description": "asc or desc (raw only; default desc; rejected on chart).",
             "name": "order",
             "in": "query",
             "schema": {
@@ -7324,7 +7324,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix (including unaccepted include)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -8036,7 +8036,7 @@
     },
     "/metadata/streams": {
       "get": {
-        "description": "Returns one page of stream metadata records for the network, newest first, along with `meta_data.total`.\nPages use an opaque `cursor` over `(created_at, data_provider, stream_id)` descending; rows without `created_at` sort after dated rows, and every filter preserves this order (`sort` and `order` are not accepted).\n\n- **Visibility and elements:** Only rows with `is_shown` true are listed (`is_shown` false or null is hidden, the search rule), except the owner view described under `owner`. Each element is the stream metadata entity object. An empty page returns 200 with `data: []`, `total: 0`, and a null cursor.\n- **Filtering:** All set filters (`category`, `data_provider`, `owner`, `stream_id`, and one relation pair) are ANDed together.\n- **Taxonomy relation pairs:** `parent_provider` + `parent_stream_id` lists a stream's children in its latest taxonomy group; `child_provider` + `child_stream_id` lists streams whose own latest taxonomy group includes that stream as a child. A pair with no related rows, including an unknown stream, returns 200 with an empty page.\n- **Latest taxonomy group:** Here, a stream's latest group is the one with the latest `start_date` (breaking ties by highest `group_sequence`, or using children with a null `start_date` when none has a `start_date`). With `child_stream_id`, each parent is tested against its own latest group, so a parent that held the child only in an older group is not listed.\n- **Relation visibility and taxonomy route:** Each related stream is listed once under the visibility rule above, while the named stream itself is not tested and may be hidden; weights are not fields. The stream taxonomy route (with neither height) returns the group with the highest `group_sequence` (with weights), which matches when that group also has the latest `start_date`; otherwise the two can differ.\n- **Pagination and consistency:** `meta_data.total` is the exact count of listed rows under the same filters, independent of page position, read in the same snapshot as the page. A walk across pages is a position in the documented order rather than a snapshot, so a row added or edited between pages can be skipped or repeated. Rows are current state, so the history floor does not bound the list: a finite history window answers as a full one does.\n- **Versioning and caching:** `meta_data.parts.self` is `{source: indexer, at: greatest updated_at on the page}` in unix seconds (or 0 when no row on the page has `updated_at`). `data_version` is `v1`, the escaped network id, `metadata-streams`, that `at`, and the sha256 of `{\"total\":\u2026,\"data\":\u2026}`, so any change to a field on the page or to the total moves it. `ETag` is the quoted `data_version`. A 200 response is `Cache-Control: no-store`; an error can come without a `Cache-Control` header.\n- **Validation:** Credential checks run before route parameter checks on every query key, accepted or not (accepted keys are `limit`, `cursor`, `category`, `data_provider`, `owner`, `stream_id`, `parent_provider`, `parent_stream_id`, `child_provider`, `child_stream_id`, `data_version`, and `include`).",
+        "description": "Returns one page of stream metadata records for the network, newest first, along with `meta_data.total`.\nPages use an opaque `cursor` over `(created_at, data_provider, stream_id)` descending; rows without `created_at` sort after dated rows, and every filter preserves this order (`sort` and `order` are not accepted).\n\n- **Visibility and elements:** Only rows with `is_shown` true are listed (`is_shown` false or null is hidden, the search rule), except the owner view described under `owner`. Each element is the stream metadata entity object. An empty page returns 200 with `data: []`, `total: 0`, and a null cursor.\n- **Filtering:** All set filters (`category`, `data_provider`, `owner`, `stream_id`, and one relation pair) are ANDed together.\n- **Taxonomy relation pairs:** `parent_provider` + `parent_stream_id` lists a stream's children in its latest taxonomy group; `child_provider` + `child_stream_id` lists streams whose own latest taxonomy group includes that stream as a child. A pair with no related rows, including an unknown stream, returns 200 with an empty page. The two pairs are mutually exclusive: a parent key set with a child key is 400 on `child_provider` (`parent and child filters are mutually exclusive`).\n- **Latest taxonomy group:** Here, a stream's latest group is the one with the latest `start_date` (breaking ties by highest `group_sequence`, or using children with a null `start_date` when none has a `start_date`). With `child_stream_id`, each parent is tested against its own latest group, so a parent that held the child only in an older group is not listed.\n- **Relation visibility and taxonomy route:** Each related stream is listed once under the visibility rule above, while the named stream itself is not tested and may be hidden; weights are not fields. The stream taxonomy route (with neither height) returns the group with the highest `group_sequence` (with weights), which matches when that group also has the latest `start_date`; otherwise the two can differ.\n- **Pagination and consistency:** `meta_data.total` is the exact count of listed rows under the same filters, independent of page position, read in the same snapshot as the page. A walk across pages is a position in the documented order rather than a snapshot, so a row added or edited between pages can be skipped or repeated. Rows are current state, so the history floor does not bound the list: a finite history window answers as a full one does.\n- **Versioning and caching:** `meta_data.parts.self` is `{source: indexer, at: greatest updated_at on the page}` in unix seconds (or 0 when no row on the page has `updated_at`). `data_version` is `v1`, the escaped network id, `metadata-streams`, that `at`, and the sha256 of `{\"total\":\u2026,\"data\":\u2026}`, so any change to a field on the page or to the total moves it. `ETag` is the quoted `data_version`. A 200 response is `Cache-Control: no-store`; an error can come without a `Cache-Control` header.\n- **Validation:** Credential checks run before route parameter checks on every query key, accepted or not (accepted keys are `limit`, `cursor`, `category`, `data_provider`, `owner`, `stream_id`, `parent_provider`, `parent_stream_id`, `child_provider`, `child_stream_id`, `data_version`, and `include`).",
         "summary": "List stream metadata",
         "parameters": [
           {
@@ -8088,7 +8088,7 @@
             }
           },
           {
-            "description": "With parent_stream_id, lists the children of that stream in its latest taxonomy group. Data provider address with optional 0x, trimmed; blank is absent; repeated is 400 (parameter is repeated). Invalid is 400 on parent_provider (address is invalid). Set alone is 400 on parent_stream_id (parent_stream_id is required). Set with a child key is 400 on child_provider (parent and child filters are mutually exclusive).",
+            "description": "With parent_stream_id, the parent data provider address with optional 0x, trimmed; blank is absent; repeated is 400 (parameter is repeated). Invalid is 400 on parent_provider (address is invalid). Set alone is 400 on parent_stream_id (parent_stream_id is required).",
             "name": "parent_provider",
             "in": "query",
             "schema": {
@@ -8096,7 +8096,7 @@
             }
           },
           {
-            "description": "With parent_provider, the parent stream id: plaintext st\u2026 id or canonical hex of its UTF-8 bytes with optional 0x, trimmed. Blank is absent; repeated is 400 (parameter is repeated). Invalid, non-UTF-8, or holding a NUL is 400 on parent_stream_id (stream id is invalid). Set alone is 400 on parent_provider (parent_provider is required). Set with a child key is 400 on child_provider (parent and child filters are mutually exclusive).",
+            "description": "With parent_provider, the parent stream id: plaintext st\u2026 id or canonical hex of its UTF-8 bytes with optional 0x, trimmed. Blank is absent; repeated is 400 (parameter is repeated). Invalid, non-UTF-8, or holding a NUL is 400 on parent_stream_id (stream id is invalid). Set alone is 400 on parent_provider (parent_provider is required).",
             "name": "parent_stream_id",
             "in": "query",
             "schema": {
@@ -8104,7 +8104,7 @@
             }
           },
           {
-            "description": "With child_stream_id, lists streams whose own latest taxonomy group holds that stream as a child. Data provider address with optional 0x, trimmed; blank is absent; repeated is 400 (parameter is repeated). Invalid is 400 on child_provider (address is invalid). Set alone is 400 on child_stream_id (child_stream_id is required). Set with a parent key is 400 on child_provider (parent and child filters are mutually exclusive).",
+            "description": "With child_stream_id, the child data provider address with optional 0x, trimmed; blank is absent; repeated is 400 (parameter is repeated). Invalid is 400 on child_provider (address is invalid). Set alone is 400 on child_stream_id (child_stream_id is required).",
             "name": "child_provider",
             "in": "query",
             "schema": {
@@ -8112,7 +8112,7 @@
             }
           },
           {
-            "description": "With child_provider, the child stream id: plaintext st\u2026 id or canonical hex of its UTF-8 bytes with optional 0x, trimmed. Blank is absent; repeated is 400 (parameter is repeated). Invalid, non-UTF-8, or holding a NUL is 400 on child_stream_id (stream id is invalid). Set alone is 400 on child_provider (child_provider is required). Set with a parent key is 400 on child_provider (parent and child filters are mutually exclusive).",
+            "description": "With child_provider, the child stream id: plaintext st\u2026 id or canonical hex of its UTF-8 bytes with optional 0x, trimmed. Blank is absent; repeated is 400 (parameter is repeated). Invalid, non-UTF-8, or holding a NUL is 400 on child_stream_id (stream id is invalid). Set alone is 400 on child_provider (child_provider is required).",
             "name": "child_stream_id",
             "in": "query",
             "schema": {
@@ -8148,7 +8148,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: invalid category, data_provider, owner, stream_id, relation pair (invalid value, missing partner key, or parent and child keys combined), or cursor (see parameter descriptions); non-empty include (include is not accepted); sort, order, offset, page, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor, category, data_provider, owner, stream_id, relation key, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused before this check order, because the credential gate parses them before the request reaches this handler. Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then category, data_provider, owner, stream_id, relation pairs (both kinds together, missing key, provider, id), cursor, and finally scan_depth. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
+            "description": "invalid_argument: invalid category, data_provider, owner, stream_id, relation pair (invalid value or missing partner key), or cursor (see parameter descriptions); non-empty include (include is not accepted); sort, order, offset, page, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor, category, data_provider, owner, stream_id, relation key, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused before this check order, because the credential gate parses them before the request reaches this handler. Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then category, data_provider, owner, stream_id, relation pairs (both kinds together, missing key, provider, id), cursor, and finally scan_depth. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8198,7 +8198,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: credential limit exceeded on scan_depth (limit above scan_depth, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size), history_window (`from` or `start` older than a finite history window), rate, or concurrency",
+            "description": "resource_exhausted: credential limit exceeded on scan_depth, page_size, history_window (`from` or `start` older than a finite history window), rate, or concurrency",
             "content": {
               "application/json": {
                 "schema": {
@@ -8842,7 +8842,7 @@
     },
     "/streams/{provider}/{id}/access": {
       "get": {
-        "description": "Returns `read_visibility`, `compose_visibility`, the read wallets, and the compose stream ids for one stream.\nThis read is not paged (`limit`, `cursor`, and `offset` are not accepted); each allow-list is bounded to one page of your key's page size.\n\n- **Fields:** Wallets are lowercase hex with no prefix, and compose entries are canonical stream ids.",
+        "description": "Returns `read_visibility`, `compose_visibility`, the read wallets, and the compose stream ids for one stream.\nThis read is not paged (`limit`, `cursor`, and `offset` are not accepted).\n\n- **Fields:** Wallets are lowercase hex with no prefix, and compose entries are canonical stream ids.",
         "summary": "Stream access",
         "parameters": [
           {
@@ -8944,7 +8944,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit: an allow-list reaching a full page of your key's page size is 429 on page_size (never a prefix); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (an allow-list reaching a full page of your key's page size is 429 on page_size, never a prefix); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -9481,7 +9481,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (not available under a finite history_window; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits)",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -9721,7 +9721,7 @@
             }
           },
           {
-            "description": "Inclusive start height. Setting either height returns a window (array of groups). Refused with 429 resource_exhausted on history_window under a finite history window without calling the node.",
+            "description": "Inclusive start height.",
             "name": "from_height",
             "in": "query",
             "schema": {
@@ -9729,7 +9729,7 @@
             }
           },
           {
-            "description": "Inclusive end height. Setting either height returns a window (array of groups). Refused with 429 resource_exhausted on history_window under a finite history window without calling the node.",
+            "description": "Inclusive end height.",
             "name": "to_height",
             "in": "query",
             "schema": {
@@ -9885,7 +9885,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix: chain_id mismatch (on chain_id, before node call); non-transaction body, missing signature, unaccepted payload type such as raw_statement, or undecodable transfer payload (on body, before node call); or node rejection for a fault in the transaction itself (on body: invalid signature, unknown signature type, sender rejected by signature type, invalid nonce, chain id, amount, balance, or fee, undecodable arguments, transaction over node size limit, missing fee, unknown payload type, or payload refused by node)",
+            "description": "invalid_argument: error.details.field names the field to fix: node rejection for a fault in the transaction itself (on body: invalid signature, unknown signature type, sender rejected by signature type, invalid nonce, chain id, amount, balance, or fee, undecodable arguments, transaction over node size limit, missing fee, unknown payload type, or payload refused by node)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10100,7 +10100,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix: invalid namespace or action, bare numeric or decimal in args (must declare numeric(p,s)), invalid body/sender/args, or any query parameter (every query parameter is 400 on its name)",
+            "description": "invalid_argument: error.details.field names the field to fix",
             "content": {
               "application/json": {
                 "schema": {
@@ -10140,7 +10140,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit: past 1024 live reservations on this network returns 429 with lever broadcast_rate and message too many prepared transactions are pending (answered after the account read, until one stops counting); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit: the reservation cap returns lever broadcast_rate and message too many prepared transactions are pending (answered after the account read, until one stops counting); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
