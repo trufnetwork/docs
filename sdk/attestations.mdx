@@ -207,7 +207,7 @@ You can attest only actions that return one row, such as `get_last_record` and `
 
 With the id of the request transaction, you can download the signed payload, recover the address that signed it, and read the result. This needs no funds, and anyone can do it for any attestation. The example uses a testnet attestation. Set `ATTESTATION_TX_ID` to the request id printed by the first program, or to any attestation's id.
 
-If you no longer have the id, list the attestations a wallet requested. The call is `listAttestations({ requester, limit })` in JavaScript, `list_attestations(requester=..., limit=...)` in Python and `ListAttestations` in Go. `requester` is the wallet's address as 20 raw bytes. Each entry holds the request id.
+If you no longer have the id, list the attestations a wallet requested. The call is `listAttestations({ requester, limit })` in JavaScript, `list_attestations(requester=..., limit=...)` in Python and `ListAttestations` in Go. `requester` is the wallet's address as 20 raw bytes. Each entry holds the request id. The newest requests come first. For the oldest first, order by `created_height asc`.
 
 <CodeGroup>
 
