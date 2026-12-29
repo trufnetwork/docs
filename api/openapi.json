@@ -109,7 +109,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -297,7 +297,7 @@
             }
           },
           {
-            "description": "Page size. Absent uses your key's page size; above your key's page size is 429 on page_size. scan_depth bounds offset+limit+1 before the call.",
+            "description": "Page size. Absent uses your key's page size; a non-canonical positive integer is 400 on limit (limit must be a positive integer); above your key's page size is 429 on page_size. scan_depth bounds offset+limit+1 before the call.",
             "name": "limit",
             "in": "query",
             "schema": {
@@ -305,7 +305,7 @@
             }
           },
           {
-            "description": "Opaque exclusive cursor over the node's offset; read meta_data.cursor and send it back verbatim (null on the last page).",
+            "description": "Opaque exclusive cursor over the node's offset; read meta_data.cursor and send it back verbatim (null on the last page). A token this route did not mint or that does not decode is 400 on cursor.",
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -341,7 +341,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix (invalid id or non-empty include)",
+            "description": "invalid_argument: error.details.field names the field to fix (invalid id, non-empty include, a limit that is not a canonical positive integer (limit must be a positive integer), or a cursor that does not decode (cursor is invalid))",
             "content": {
               "application/json": {
                 "schema": {
@@ -555,7 +555,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, offset+limit+1 above scan_depth, or rate/broadcast_rate/concurrency); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, offset+limit+1 above scan_depth, or rate/concurrency); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -698,7 +698,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -753,7 +753,7 @@
             }
           },
           {
-            "description": "Required deployed bridge alias (for example eth_usdc); reads the wallet's balance on that alias, matching the node. Absent or empty is 400 on bridge; a value that is not 1 to 64 characters of [a-z0-9_] is 400 on bridge (bridge is invalid) before any node call; a bridge this network does not offer is 400 on bridge (bridge is not offered).",
+            "description": "Required deployed bridge alias (for example eth_usdc); reads the wallet's balance on that alias, matching the node. Absent or empty is 400 on bridge (bridge is required); a value that is not 1 to 64 characters of [a-z0-9_] is 400 on bridge (bridge is invalid) before any node call; a bridge this network does not offer is 400 on bridge (bridge is not offered).",
             "name": "bridge",
             "in": "query",
             "required": true,
@@ -782,7 +782,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix: missing wallet or invalid Ethereum address (address is invalid), missing or invalid bridge (bridge is invalid), or unoffered bridge (bridge is not offered)",
+            "description": "invalid_argument: error.details.field names the field to fix: missing wallet (wallet is required) or invalid Ethereum address (address is invalid), missing bridge (bridge is required) or invalid bridge (bridge is invalid), or unoffered bridge (bridge is not offered)",
             "content": {
               "application/json": {
                 "schema": {
@@ -832,7 +832,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -972,7 +972,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, limit + 1 above scan_depth, or rate/broadcast_rate/concurrency); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, limit + 1 above scan_depth, or rate/concurrency); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -1014,11 +1014,11 @@
     },
     "/bridge/rewards": {
       "get": {
-        "description": "Proxies the node's rewards read for one wallet and one bridge, returning one page of reward epochs.\nBecause the node read has no offset window, the route fetches the wallet's full set and pages it locally with an opaque exclusive keyset `cursor` over `(created_at, param_root)` descending (newest first).\n\n- **Fields:** Each element is one reward epoch with `chain`, `chain_id`, `contract`, `created_at`, `param_recipient`, `param_amount`, `param_block_hash`, `param_root`, `param_proofs`, and `param_signatures`. `chain` and `chain_id` name the L1 chain, `contract` is the bridge contract there, and `param_recipient` is the wallet (as sent by the node).\n- **Formatting and empty state:** `param_block_hash` and `param_root` are bare lowercase hex, and `param_proofs` and `param_signatures` are arrays of bare lowercase hex. `created_at` is the chain height the epoch ended at and `param_amount` is the reward in the bridge token's base units, both as decimal text. A wallet with no rewards returns 200 with an empty array and a null cursor.\n- **Versioning and caching:** `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`. The response is `Cache-Control: no-store`.",
+        "description": "Proxies the node's rewards read for one wallet and one bridge, returning one page of reward epochs.\nBecause the node read has no offset window, the route fetches the wallet's full set and pages it locally with an opaque exclusive keyset `cursor` over `(created_at, param_root)` descending (newest first).\n\n- **Fields:** Each element is one reward epoch with `chain`, `chain_id`, `contract`, `created_at`, `param_recipient`, `param_amount`, `param_block_hash`, `param_root`, `param_proofs`, and `param_signatures`. `chain` names the L1 chain and `chain_id` is its id as text; `contract` is the bridge contract there and `param_recipient` is the wallet (as sent by the node). Both `contract` and `param_recipient` keep their `0x` prefix and mixed case exactly as the node sends them.\n- **Formatting and empty state:** `param_block_hash` and `param_root` are bare lowercase hex, and `param_proofs` and `param_signatures` are arrays of bare lowercase hex. `created_at` is the chain height the epoch ended at and `param_amount` is the reward in the bridge token's base units, both as decimal text. A wallet with no rewards returns 200 with an empty array and a null cursor.\n- **Versioning and caching:** `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`. The response is `Cache-Control: no-store`.",
         "summary": "List bridge wallet rewards",
         "parameters": [
           {
-            "description": "Required wallet address with an optional 0x prefix, normalized like every other address. Absent or empty is 400 on wallet.",
+            "description": "Required wallet address with an optional 0x prefix, normalized like every other address. Absent or empty is 400 on wallet (wallet is required); an invalid address is 400 on wallet (address is invalid).",
             "name": "wallet",
             "in": "query",
             "required": true,
@@ -1027,7 +1027,7 @@
             }
           },
           {
-            "description": "Required deployed bridge alias (for example eth_usdc); the node lists the wallet's rewards on that alias namespace. Absent or empty is 400 on bridge; a value that is not 1 to 64 characters of [a-z0-9_] is 400 on bridge (bridge is invalid); a bridge the network does not offer is 400 on bridge (bridge is not offered).",
+            "description": "Required deployed bridge alias (for example eth_usdc); the node lists the wallet's rewards on that alias namespace. Absent or empty is 400 on bridge (bridge is required); a value that is not 1 to 64 characters of [a-z0-9_] is 400 on bridge (bridge is invalid); a bridge the network does not offer is 400 on bridge (bridge is not offered).",
             "name": "bridge",
             "in": "query",
             "required": true,
@@ -1080,7 +1080,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix: missing or invalid wallet, missing or invalid bridge (bridge is invalid), unoffered bridge (bridge is not offered), or non-boolean pending",
+            "description": "invalid_argument: error.details.field names the field to fix: missing wallet (wallet is required) or invalid wallet address (address is invalid), missing bridge (bridge is required) or invalid bridge (bridge is invalid), unoffered bridge (bridge is not offered), or non-boolean pending",
             "content": {
               "application/json": {
                 "schema": {
@@ -1130,7 +1130,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, fetched set larger than scan_depth, or rate/broadcast_rate/concurrency); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, fetched set larger than scan_depth, or rate/concurrency); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -1185,7 +1185,7 @@
             }
           },
           {
-            "description": "Row cap, at most 50. Defaults to the smaller of 50 and your key's page size. Above your key's page size is 429 on page_size; above 50 is 400 on limit (limit is above 50). scan_depth is checked against limit.",
+            "description": "Row cap, at most 50; must be a positive whole number (otherwise 400 on limit). Defaults to the smaller of 50 and your key's page size. Above your key's page size is 429 on page_size; above 50 is 400 on limit (limit is above 50). scan_depth is checked against limit.",
             "name": "limit",
             "in": "query",
             "schema": {
@@ -1213,7 +1213,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix: missing token (token is required), invalid token (token is invalid), or limit above 50 (limit is above 50)",
+            "description": "invalid_argument: error.details.field names the field to fix: missing token (token is required), invalid token (token is invalid), limit that is not a positive whole number (limit must be a positive integer), or limit above 50 (limit is above 50)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1263,7 +1263,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size or scan_depth, or rate/broadcast_rate/concurrency); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size or scan_depth, or rate/concurrency); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -1419,7 +1419,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, limit + 1 above scan_depth, or rate/broadcast_rate/concurrency); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, limit + 1 above scan_depth, or rate/concurrency); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -1535,7 +1535,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -1577,7 +1577,7 @@
     },
     "/bridge/withdrawal-proof": {
       "get": {
-        "description": "Proxies the node's withdrawal-proof read for one wallet and one bridge, returning one row per unclaimed epoch.\nThis read is not paged (`meta_data.cursor` is null); `proofs` holds every row in the unsorted order the node returns.\n\n- **Order and fields:** The node orders rows by the block each epoch started at, while `created_at` is the height it ended at, so `created_at` need not descend. Each element carries the node's fields keyed by field name: binary fields (`block_hash`, `root`, and each element of `proofs` and `signatures`) are bare lowercase hex decoded by the field types the node reports, and integer and numeric fields (`created_at`, `amount`) are the decimal text the node sends.\n- **Versioning and caching:** `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`, and `data_version` covers the body so sending it back is 200 until the proofs or height move. The response is `Cache-Control: no-store`.",
+        "description": "Proxies the node's withdrawal-proof read for one wallet and one bridge, returning one row per unclaimed epoch.\nThis read is not paged (`meta_data.cursor` is null); `proofs` holds every row in the order the node returns, and the route does not re-sort them.\n\n- **Order and fields:** The node orders rows by the block each epoch started at, while `created_at` is the height it ended at, so `created_at` need not descend. Each element carries the node's fields keyed by field name: binary fields (`block_hash`, `root`, and each element of `proofs` and `signatures`) are bare lowercase hex decoded by the field types the node reports, and integer and numeric fields (`created_at`, `amount`) are the decimal text the node sends.\n- **Versioning and caching:** `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`, and `data_version` covers the body so sending it back is 200 until the proofs or height move. The response is `Cache-Control: no-store`.",
         "summary": "Withdrawal proofs",
         "parameters": [
           {
@@ -1679,7 +1679,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -1900,7 +1900,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -2012,7 +2012,7 @@
             }
           },
           "404": {
-            "description": "not_found: no such block, or the block has no stamp or is older than your key's history window",
+            "description": "not_found: no such block; under a finite history window, also a block with no stamp or a block older than your key's history window",
             "content": {
               "application/json": {
                 "schema": {
@@ -2042,7 +2042,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -2136,7 +2136,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -2206,7 +2206,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (including limit above page_size); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (including limit above page_size); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -2285,7 +2285,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -2355,7 +2355,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, limit + 1 per side above scan_depth, or rate/broadcast_rate/concurrency); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (limit above page_size, limit + 1 per side above scan_depth, or rate/concurrency); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -2511,7 +2511,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency; on scan_depth (inclusive days from from to to) ask for fewer days or use a key with a larger scan_depth; on history_window send a later from or use a key with a full history window",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency; on scan_depth (inclusive days from `from` to `to`) ask for fewer days or use a key with a larger scan_depth; on history_window send a later `from` or use a key with a full history window",
             "content": {
               "application/json": {
                 "schema": {
@@ -2627,7 +2627,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -2807,7 +2807,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -2955,7 +2955,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -3060,7 +3060,7 @@
             }
           },
           "404": {
-            "description": "not_found: no such transaction, or its block has no stamp or is older than your key's history window",
+            "description": "not_found: no such transaction; under a finite history window, also a transaction whose block has no stamp or is older than your key's history window",
             "content": {
               "application/json": {
                 "schema": {
@@ -3090,7 +3090,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -3283,7 +3283,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: preset or days is missing or invalid (does not count toward the quote limit), or an unknown query parameter was sent",
+            "description": "invalid_argument: preset or days is missing or invalid, or an unknown query parameter was sent; either way the request is refused before the quote budget is spent, so it does not count toward the quote limit",
             "content": {
               "application/json": {
                 "schema": {
@@ -3336,7 +3336,7 @@
     },
     "/credentials/redemptions": {
       "post": {
-        "description": "Exchanges one on-chain payment transaction for a signed credential.\nThis is a single-action redemption route (not paged); no credential is needed, and an `Authorization` header is ignored.\n\n- **Qualifying payment:** A payment is one successful direct call of an action the quote names, alone in its transaction, with the treasury address as the first argument and the amount in base units as the second. A native transfer, several calls in one transaction, and a payment from an agent wallet are not payments.\n- **Idempotency and stacking:** Calling again with the same transaction and a valid signature returns the same credential and expiry (also after the period has ended) and does not extend the period. Payments from one wallet for the same preset stack: a payment made before the current period ends adds its time to the end, and a gap between payments is not credited; the new credential carries the total and earlier credentials keep their own expiry.\n- **Pricing and quotes:** Time is credited from the amount paid at the rate near the payment's block. When the payment matches a quote valid at that block, the quoted days are kept even if the rate moved a little (a quote has no effect on a payment in a USD asset). A preset with a bulk discount credits whole days. One payment has a maximum period, and an amount above it is not credited.\n- **Caching:** The response is `Cache-Control: no-store`.",
+        "description": "Exchanges one on-chain payment transaction for a signed credential.\nThis is a single-action redemption route (not paged); no credential is needed, and an `Authorization` header is ignored.\n\n- **Qualifying payment:** A payment is one successful direct call of an action the quote names, alone in its transaction, with the treasury address as the first argument and the amount in base units as the second. A native transfer, several calls in one transaction, and a payment from an agent wallet are not payments.\n- **Idempotency and stacking:** Calling again with the same transaction and a valid signature returns the same credential and expiry (also after the period has ended) and does not extend the period. Payments from one wallet for the same preset stack: a payment made before the current period ends adds its time to the end, and a gap between payments is not credited; the new credential carries the total and earlier credentials keep their own expiry.\n- **Pricing and quotes:** Time is credited from the amount paid at the rate near the payment's block, and the paid period starts at that block time, not at redemption, so redeeming late does not extend it. When the payment matches a quote valid at that block, the quoted days are kept even if the rate moved a little (a quote has no effect on a payment in a USD asset). A preset with a bulk discount credits whole days. One payment has a maximum period, and an amount above it is not credited.\n- **Caching:** The response is `Cache-Control: no-store`.",
         "summary": "Redeem a payment for a credential",
         "parameters": [],
         "requestBody": {
@@ -3362,7 +3362,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: body or preset is invalid; payment buys less than the minimum period or transaction is not a payment (on tx_hash); or signature does not recover to the payer (on signature)",
+            "description": "invalid_argument: body or preset is invalid; missing or malformed tx_hash (transaction hash is invalid) or signature (payment signature is invalid) is 400 on that field; payment buys less than the minimum period or transaction is not a payment (on tx_hash); or signature does not recover to the payer (on signature)",
             "content": {
               "application/json": {
                 "schema": {
@@ -3599,7 +3599,7 @@
     },
     "/markets": {
       "get": {
-        "description": "Returns one page of historical markets for the network.\nPages use an opaque exclusive keyset `cursor` over a total order by `(created_at, query_id)`.\n\n- **`include=prices`:** Folds the four best prices of the market's latest snapshot onto each market.\n- **`include=depth`:** Folds the book summary stored with that snapshot (not an order-book ladder and not size at the best price): `yes_volume` and `no_volume` are total YES and NO shares across every bid and ask level (held shares included); `midpoint_price` reads YES quotes only (mean of best YES bid and ask, else the one quoted YES side, else 50 when YES has no quote); `spread` is best YES ask minus best YES bid and is absent unless both are quoted.\n- **`include=metadata`:** Folds the stream's descriptive record onto each market.\n- **History floor and availability:** A finite history window bounds `prices` and `depth`: a market whose latest snapshot is older than the floor omits both keys (like a market with no snapshot) while the tokens stay satisfied. A market with no metadata record, or whose `stream_id` is not a canonical stream id, omits `metadata`; an unoffered namespace reports the part unavailable (`namespace_unavailable`).\n- **Versioning and caching:** `data_version` is the page's `created_at` height plus the sha256 of the JSON `data` and `meta_data.parts`, so a newer snapshot (including one that repeats previous values) or a metadata change moves it. The response is `Cache-Control: no-store`.",
+        "description": "Returns one page of markets for the network, newest first. By default (`status=all`) it returns markets of every status, active as well as settled and refunded; `status` narrows the list.\nPages use an opaque exclusive keyset `cursor` over a total order by `(created_at, query_id)`.\n\n- **`include=prices`:** Folds the four best prices of the market's latest snapshot onto each market.\n- **`include=depth`:** Folds the book summary stored with that snapshot (not an order-book ladder and not size at the best price): `yes_volume` and `no_volume` are total YES and NO shares across every bid and ask level (held shares included); `midpoint_price` reads YES quotes only (mean of best YES bid and ask, else the one quoted YES side, else 50 when YES has no quote); `spread` is best YES ask minus best YES bid and is absent unless both are quoted.\n- **`include=metadata`:** Folds the stream's descriptive record onto each market.\n- **History floor and availability:** A finite history window bounds `prices` and `depth`: a market whose latest snapshot is older than the floor omits both keys (like a market with no snapshot) while the tokens stay satisfied. A market with no metadata record, or whose `stream_id` is not a canonical stream id, omits `metadata`; an unoffered namespace reports the part unavailable (`namespace_unavailable`).\n- **Versioning and caching:** `data_version` is the page's `created_at` height plus the sha256 of the JSON `data` and `meta_data.parts`, so a newer snapshot (including one that repeats previous values) or a metadata change moves it. The response is `Cache-Control: no-store`.",
         "summary": "List markets",
         "parameters": [
           {
@@ -3635,7 +3635,7 @@
             }
           },
           {
-            "description": "Page size. Defaults to your key's page size.",
+            "description": "Page size. Defaults to your key's page size; a value above it is 429 on page_size.",
             "name": "limit",
             "in": "query",
             "schema": {
@@ -3744,7 +3744,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -3822,7 +3822,7 @@
             }
           },
           {
-            "description": "Unix seconds splitting upcoming from overdue",
+            "description": "Unix seconds splitting upcoming from overdue. Must be within 24 hours of server time; sent with a cursor, it replaces the `as_of` the cursor pinned.",
             "name": "as_of",
             "in": "query",
             "schema": {
@@ -3846,7 +3846,7 @@
             }
           },
           {
-            "description": "Opaque cursor from meta_data.cursor; pins as_of across pages.",
+            "description": "Opaque cursor from meta_data.cursor; carries as_of across pages, and an explicit as_of replaces it.",
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -3924,7 +3924,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -3966,7 +3966,7 @@
     },
     "/markets/forecast": {
       "get": {
-        "description": "Collapses one market's bucket order books into the single implied value and confidence band around it, read live from the node.\nThis is a single-entity read and is not paged (`meta_data.cursor` is null).\n\n- **Output fields:** `data` carries `value`, `value_basis`, `p10`, `p90`, `p10_basis`, `p90_basis`, `margin_of_error`, `low`, `high`, `sigma`, `method`, `multimodal`, `probabilities`, and `warnings`. `probabilities` is in ascending bound order (open-below first), not `query_ids` order, and each percentile's basis is `interior`, `tail`, or `unresolved`. A market whose books imply nothing usable returns 200 with `data: null`.\n- **`rank` vs `discrete` method:** With 3 or more buckets whose bounds are all known, `method` is `rank`: `value` and the band are read off the implied CDF, and a percentile falling in an open edge bucket reports that bucket's outer strike with basis `tail`. With 2 buckets, or a bucket below the highest with no upper bound, `method` is `discrete`: `value` is a probability-weighted point over the buckets rather than a CDF read, and `p10` and `p90` can be null.\n- **`_v2` markets:** The `_v2` `action_id` values are `index_change_in_range_v2`, `price_above_threshold_v2`, `price_below_threshold_v2`, and `value_in_range_v2`; those markets can resolve YES, NO, or INVALID. A set of `_v2` markets carries a warning that each YES price includes the $0.50 an INVALID result pays per share, so its probabilities include that refund value.\n- **Limits, history floor, versioning, and caching:** Each id counts as 1 toward your key's `scan_depth`. A finite `history_window` does not bound this point-in-time read. `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`. The response is `Cache-Control: no-store`.",
+        "description": "Collapses one market's bucket order books into the single implied value and confidence band around it, read live from the node.\nThis is a single-entity read and is not paged (`meta_data.cursor` is null).\n\n- **Output fields:** `data` carries `value`, `value_basis`, `p10`, `p90`, `p10_basis`, `p90_basis`, `margin_of_error`, `low`, `high`, `sigma`, `method`, `multimodal`, `probabilities`, and `warnings`. `probabilities` is in ascending bound order (open-below first), not `query_ids` order, and each percentile's basis is `interior`, `tail`, or `unresolved`. Under `rank`, `p10` and `p90` are the 10th-to-90th percentile band and `margin_of_error` is half its width (`(p90 - p10) / 2`); `low` and `high` are the symmetric band from `value - margin_of_error` to `value + margin_of_error`, not the percentiles themselves. A market whose books imply nothing usable returns 200 with `data: null`.\n- **`rank` vs `discrete` method:** With 3 or more buckets whose bounds are all known, `method` is `rank`: `value` and the band are read off the implied CDF, and a percentile falling in an open edge bucket reports that bucket's outer strike with basis `tail`. With 2 buckets, or a bucket below the highest with no upper bound, `method` is `discrete`: `value` is a probability-weighted point over the buckets rather than a CDF read, and `p10` and `p90` are always null while `margin_of_error`, `low`, and `high` are still populated.\n- **`_v2` markets:** The `_v2` `action_id` values are `index_change_in_range_v2`, `price_above_threshold_v2`, `price_below_threshold_v2`, and `value_in_range_v2`; those markets can resolve YES, NO, or INVALID. A set of `_v2` markets carries a warning that each YES price includes the $0.50 an INVALID result pays per share, so its probabilities include that refund value.\n- **Limits, history floor, versioning, and caching:** Each id counts as 1 toward your key's `scan_depth`. A finite `history_window` does not bound this point-in-time read. `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`. The response is `Cache-Control: no-store`.",
         "summary": "Market forecast",
         "parameters": [
           {
@@ -3979,7 +3979,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -4059,7 +4059,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (each id counts as 1 toward scan_depth; send fewer ids); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (each id counts as 1 toward scan_depth; send fewer ids); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4105,7 +4105,7 @@
         "summary": "Protocol volume and unique traders",
         "parameters": [
           {
-            "description": "Window start",
+            "description": "Window start, YYYY-MM-DD or RFC3339. Omitted `from` starts the window at the beginning of your key's history; a `from` older than a finite history window is 429 on history_window.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -4113,7 +4113,7 @@
             }
           },
           {
-            "description": "Window end",
+            "description": "Window end, YYYY-MM-DD or RFC3339. Omitted `to` ends the window at the current time.",
             "name": "to",
             "in": "query",
             "schema": {
@@ -4199,7 +4199,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (a `from` older than a finite history_window is history_window); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4315,7 +4315,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4335,7 +4335,7 @@
             }
           },
           "503": {
-            "description": "unavailable: no sample exists yet (never zeros); retry later",
+            "description": "unavailable: no sample exists yet (never zeros), or the read is not available; retry later",
             "content": {
               "application/json": {
                 "schema": {
@@ -4357,11 +4357,11 @@
     },
     "/markets/open-interest/history": {
       "get": {
-        "description": "Returns the open interest time series over a window (not a paged list).\n\n- **Buckets, fields, and history floor:** Buckets report the level at the end of each bucket; a bucket with nothing recorded is absent. `shares_total` and per-bridge shares stay decimal strings. A finite history window bounds the start, and a window that ends before the floor returns 200 with no points.",
+        "description": "Returns the open interest time series over a window (not a paged list).\n\n- **Buckets, fields, and history floor:** Buckets report the level at the end of each bucket; a bucket with nothing recorded is absent. `shares_total` and per-bridge shares stay decimal strings. A finite history window bounds the start: a window that ends before the floor returns 200 with no points, but only when no `from` is sent, because an explicit `from` older than a finite history window is 429 on history_window.",
         "summary": "Open interest history",
         "parameters": [
           {
-            "description": "Window start, YYYY-MM-DD or RFC3339",
+            "description": "Window start, YYYY-MM-DD or RFC3339. Omitted `from` defaults to 30 days before `to` (raised to your key's history floor when the floor is more recent); an explicit `from` older than a finite history window is 429 on history_window.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -4369,7 +4369,7 @@
             }
           },
           {
-            "description": "Window end, YYYY-MM-DD or RFC3339",
+            "description": "Window end, YYYY-MM-DD or RFC3339. Omitted `to` ends the window at the current time.",
             "name": "to",
             "in": "query",
             "schema": {
@@ -4463,7 +4463,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (a `from` older than a finite history_window is history_window); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4526,7 +4526,7 @@
             }
           },
           {
-            "description": "Window end, Unix seconds",
+            "description": "Window end, Unix seconds. With only `end` sent, `start` defaults to your key's history floor, so an `end` before that floor is 400 on start.",
             "name": "end",
             "in": "query",
             "schema": {
@@ -4620,7 +4620,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4684,7 +4684,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -4754,7 +4754,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (including scan_depth of 0); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (including scan_depth of 0); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4911,7 +4911,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -5044,7 +5044,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -5099,7 +5099,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -5169,7 +5169,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (a wallet with more rows than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth since no limit is accepted); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (a wallet with more rows than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth since no limit is accepted); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -5211,7 +5211,7 @@
     },
     "/markets/participants/{wallet}/rewards": {
       "get": {
-        "description": "Returns one page of a participant's liquidity rewards.\nPages use an opaque exclusive keyset `cursor` over `(distributed_at, id)`.\n\n- **Fields and history floor:** Amounts stay decimal strings, and `wallet_address` echoes the path normalized to lowercase hex with no prefix. A finite history window excludes every reward older than the floor (including one a cursor would otherwise reach), while `total_rewards` stays a lifetime figure.",
+        "description": "Returns one page of a participant's liquidity rewards.\nPages use an opaque exclusive keyset `cursor` over `(distributed_at, id)` descending, so the newest rewards come first.\n\n- **Fields and history floor:** Amounts stay decimal strings, and `wallet_address` echoes the path normalized to lowercase hex with no prefix. A finite history window excludes every reward older than the floor (including one a cursor would otherwise reach), while `total_rewards` stays a lifetime figure.",
         "summary": "Participant rewards",
         "parameters": [
           {
@@ -5310,7 +5310,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -5352,7 +5352,7 @@
     },
     "/markets/participants/{wallet}/settlements": {
       "get": {
-        "description": "Returns one page of a participant's settlement history.\nPages use an opaque exclusive keyset `cursor` over `(timestamp, id)`.\n\n- **Fields:** `wallet_address` echoes the path normalized to lowercase hex with no prefix. `winning_shares` and `losing_shares` are JSON numbers when they fit a safe integer and decimal strings when they do not. `total_won` and `total_lost` count settlements and stay JSON numbers.\n- **YES/NO settlements:** Each row holds the shares settled for the participant, `payout` at $0.98 per winning share, and `refunded_collateral` for each open bid at its locked price (an open bid at $0.98 on the winning outcome counts in `winning_shares` and `payout` because the node records it like a winning share; a participant with nothing on the book at close has no row).\n- **Refunded markets and event gaps:** A refunded market's row has `winning_shares: 0`, `losing_shares: 0`, and `payout: 0`, puts everything returned (every share at $0.50, every open bid at its locked price) in `refunded_collateral`, and counts as neither a win nor a loss. When this service is missing order events around a market's settlement, that market can have no rows even for a participant who held shares at close.\n- **History floor:** A finite history window excludes every settlement older than the floor (including one a cursor would otherwise reach), while `total_won` and `total_lost` stay lifetime figures.",
+        "description": "Returns one page of a participant's settlement history.\nPages use an opaque exclusive keyset `cursor` over `(timestamp, id)` descending, so the newest settlements come first.\n\n- **Fields:** `wallet_address` echoes the path normalized to lowercase hex with no prefix. `winning_shares` and `losing_shares` are JSON numbers when they fit a safe integer and decimal strings when they do not. `total_won` and `total_lost` count settlements and stay JSON numbers.\n- **YES/NO settlements:** Each row holds the shares settled for the participant, `payout` at 98 cents per winning share, and `refunded_collateral` for each open bid at its locked price (an open bid at 98 cents on the winning outcome counts in `winning_shares` and `payout` because the node records it like a winning share; a participant with nothing on the book at close has no row).\n- **Refunded markets and event gaps:** A refunded market's row has `winning_shares: 0`, `losing_shares: 0`, and `payout: 0`, puts everything returned (every share at 50 cents, every open bid at its locked price) in `refunded_collateral`, and counts as neither a win nor a loss. When this service is missing order events around a market's settlement, that market can have no rows even for a participant who held shares at close.\n- **History floor:** A finite history window excludes every settlement older than the floor (including one a cursor would otherwise reach), while `total_won` and `total_lost` stay lifetime figures.",
         "summary": "Participant settlements",
         "parameters": [
           {
@@ -5451,7 +5451,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -5493,7 +5493,7 @@
     },
     "/markets/participants/{wallet}/trades": {
       "get": {
-        "description": "Returns one page of a participant's net trade impacts.\nPages use an opaque exclusive keyset `cursor` over `(timestamp, id)` with a deterministic tie-break.\n\n- **Fields and history floor:** `shares_change` is a JSON number when it fits a safe integer and a decimal string when it does not; `collateral_change` stays a decimal string. Emitted `wallet_address` and `tx_hash` are bare lowercase hex. A finite history window excludes every trade older than the floor, including one a cursor would otherwise reach.",
+        "description": "Returns one page of a participant's net trade impacts.\nPages use an opaque exclusive keyset `cursor` over `(timestamp, id)` descending with a deterministic tie-break, so the newest trades come first.\n\n- **Fields and history floor:** `shares_change` is a JSON number when it fits a safe integer and a decimal string when it does not; `collateral_change` stays a decimal string. Emitted `wallet_address` and `tx_hash` are bare lowercase hex. A finite history window excludes every trade older than the floor, including one a cursor would otherwise reach.",
         "summary": "Participant trades",
         "parameters": [
           {
@@ -5600,7 +5600,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -5655,7 +5655,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -5725,7 +5725,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (each id counts as 2 toward scan_depth; send fewer ids); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (each id counts as 2 toward scan_depth; send fewer ids); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -5812,7 +5812,7 @@
             }
           },
           {
-            "description": "Page size. Defaults to your key's page size.",
+            "description": "Page size. Defaults to your key's page size; a value above it is 429 on page_size.",
             "name": "limit",
             "in": "query",
             "schema": {
@@ -5913,7 +5913,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6068,7 +6068,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6217,7 +6217,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6281,7 +6281,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -6351,7 +6351,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (an outcome with more levels than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth since no limit is accepted); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (an outcome with more levels than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth since no limit is accepted); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6486,7 +6486,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6541,7 +6541,7 @@
             }
           },
           {
-            "description": "Window start, YYYY-MM-DD or RFC3339. Omitted from/to is lifetime, clamped to the credential's history floor when finite.",
+            "description": "Window start, YYYY-MM-DD or RFC3339. Omitted `from` starts the window at the beginning of your key's history; a `from` older than a finite history window is 429 on history_window.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -6549,7 +6549,7 @@
             }
           },
           {
-            "description": "Window end, YYYY-MM-DD or RFC3339. Omitted from/to is lifetime, clamped to the credential's history floor when finite.",
+            "description": "Window end, YYYY-MM-DD or RFC3339. Omitted `to` ends the window at the current time.",
             "name": "to",
             "in": "query",
             "schema": {
@@ -6635,7 +6635,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (a `from` older than a finite history_window is history_window); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6699,7 +6699,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -6769,7 +6769,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (a book with more orders than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth since no limit is accepted); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (a book with more orders than your key's scan_depth is 429 on scan_depth and needs a key with a higher scan depth since no limit is accepted); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6833,7 +6833,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -6903,7 +6903,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (including scan_depth of 0); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (including scan_depth of 0); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -7108,7 +7108,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -7249,7 +7249,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -7304,7 +7304,7 @@
             }
           },
           {
-            "description": "Absent, latest, or the current version",
+            "description": "Absent, latest, or the current version. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -7384,7 +7384,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (including scan_depth of 0); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (including scan_depth of 0); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -7438,7 +7438,7 @@
             }
           },
           {
-            "description": "Continuation token from a previous page's meta_data.cursor; the next page holds labels after it in byte order, even if the cursor's label is no longer listed. Empty is absent; a last page of exactly limit labels carries a null cursor. Repeated is 400 (parameter is repeated). Non-empty under scan_depth 0 is 429 on scan_depth. A token this route did not mint or one that does not decode is 400 on cursor (cursor is invalid).",
+            "description": "Continuation token from a previous page's meta_data.cursor; the next page holds labels after it in byte order, even if the cursor's label is no longer listed. Empty is absent; every last page carries a null cursor, whether or not it holds a full page of labels. Repeated is 400 (parameter is repeated). Non-empty under scan_depth 0 is 429 on scan_depth. A token this route did not mint or one that does not decode is 400 on cursor (cursor is invalid).",
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -7474,7 +7474,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: cursor is not a token this route minted or does not decode (cursor is invalid); non-empty include (include is not accepted); sort, order, offset, page, category, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then cursor, then scan_depth.",
+            "description": "invalid_argument: cursor is not a token this route minted or does not decode (cursor is invalid); non-empty include (include is not accepted); sort, order, offset, page, category, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then cursor, then scan_depth. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7524,7 +7524,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: credential limit exceeded on scan_depth (limit above scan_depth, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size), history_window (from or start older than a finite history window), rate, or concurrency",
+            "description": "resource_exhausted: credential limit exceeded on scan_depth (limit above scan_depth, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size), history_window (`from` or `start` older than a finite history window), rate, or concurrency",
             "content": {
               "application/json": {
                 "schema": {
@@ -7578,7 +7578,7 @@
             }
           },
           {
-            "description": "Continuation token from a previous page's meta_data.cursor. Empty is absent; a last page of exactly limit rows carries a null cursor. Repeated is 400 (parameter is repeated). Non-empty under scan_depth 0 is 429 on scan_depth. A token this route did not mint, one minted in the other order, one that does not decode, or one minted under other filters (another owner, another stream, or an owner or pair added or dropped) is 400 on cursor (cursor is invalid). Filters are compared normalized (spelling of owner, provider, or stream id), and the credential is not part of the cursor.",
+            "description": "Continuation token from a previous page's meta_data.cursor. Empty is absent; every last page carries a null cursor, whether or not it holds a full page of rows. Repeated is 400 (parameter is repeated). Non-empty under scan_depth 0 is 429 on scan_depth. A token this route did not mint, one minted in the other order, one that does not decode, or one minted under other filters (another owner, another stream, or an owner or pair added or dropped) is 400 on cursor (cursor is invalid). Filters are compared normalized (spelling of owner, provider, or stream id), and the credential is not part of the cursor.",
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -7638,7 +7638,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: invalid owner, data_provider, stream_id, stream pair (missing partner key), or cursor (see parameter descriptions); non-empty include (include is not accepted); sort, order, offset, page, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor, owner, data_provider, stream_id, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then owner, stream pair (missing key, provider, id), cursor, and finally scan_depth.",
+            "description": "invalid_argument: invalid owner, data_provider, stream_id, stream pair (missing partner key), or cursor (see parameter descriptions); non-empty include (include is not accepted); sort, order, offset, page, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor, owner, data_provider, stream_id, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then owner, stream pair (missing key, provider, id), cursor, and finally scan_depth. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7688,7 +7688,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: credential limit exceeded on scan_depth (limit above scan_depth, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size), history_window (from or start older than a finite history window), rate, or concurrency",
+            "description": "resource_exhausted: credential limit exceeded on scan_depth (limit above scan_depth, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size), history_window (`from` or `start` older than a finite history window), rate, or concurrency",
             "content": {
               "application/json": {
                 "schema": {
@@ -7771,7 +7771,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: id is invalid (data source id is invalid); non-empty include (include is not accepted); cursor, limit, sort, order, offset, page, owner, data_provider, stream_id, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). An unaccepted key or non-empty include is named before a repeated key (first in byte order within each), and query keys are checked before id.",
+            "description": "invalid_argument: id is invalid (data source id is invalid); non-empty include (include is not accepted); cursor, limit, sort, order, offset, page, owner, data_provider, stream_id, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). An unaccepted key or non-empty include is named before a repeated key (first in byte order within each), and query keys are checked before id. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7801,7 +7801,7 @@
             }
           },
           "404": {
-            "description": "not_found: data source not found; no row exists for this id (an empty id or one holding a slash returns a plain-text 404 page not found)",
+            "description": "not_found: data source not found; no row exists for this id. An empty id, or one holding a slash that cleaning does not redirect, returns a plain-text 404 page not found; a path with //, ., or .. is a 301 to the cleaned path before this check (see `id`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -7831,7 +7831,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: credential limit exceeded on scan_depth (including a scan_depth of 0 before the read or with a non-empty cursor), page_size (limit above your key's page size), history_window (from or start older than a finite history window), rate, or concurrency",
+            "description": "resource_exhausted: credential limit exceeded on scan_depth (including a scan_depth of 0 before the read or with a non-empty cursor), page_size (limit above your key's page size), history_window (`from` or `start` older than a finite history window), rate, or concurrency",
             "content": {
               "application/json": {
                 "schema": {
@@ -7944,7 +7944,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: series is required (when from, to, or limit is non-empty without series) or invalid (series is invalid); explicit from after explicit to (invalid window on to); non-empty include (include is not accepted); cursor, sort, order, offset, page, start, end, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated series, from, to, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then series, from/to and their order, limit, empty window, and finally scan_depth.",
+            "description": "invalid_argument: series is required (when from, to, or limit is non-empty without series) or invalid (series is invalid); explicit from after explicit to (invalid window on to); non-empty include (include is not accepted); cursor, sort, order, offset, page, start, end, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated series, from, to, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then series, from/to and their order, limit, empty window, and finally scan_depth. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7994,7 +7994,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: credential limit exceeded on scan_depth (scan_depth below 5 on entity mode, limit above scan_depth on window mode, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size, or a window with more samples than the budget), history_window (from or start older than a finite history window), rate, or concurrency",
+            "description": "resource_exhausted: credential limit exceeded on scan_depth (scan_depth below 5 on entity mode, limit above scan_depth on window mode, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size, or a window with more samples than the budget), history_window (`from` or `start` older than a finite history window), rate, or concurrency",
             "content": {
               "application/json": {
                 "schema": {
@@ -8048,7 +8048,7 @@
             }
           },
           {
-            "description": "Continuation token from a previous page's meta_data.cursor. Empty is absent; a last page of exactly limit rows carries a null cursor. Repeated is 400 (parameter is repeated). Non-empty under scan_depth 0 is 429 on scan_depth. A token this route did not mint, one that does not decode, or one minted under other filters or the other hidden-row decision is 400 on cursor (cursor is invalid). Other filters means another category, data_provider, owner, set of stream ids, or relation pair (kind or stream), a filter added or dropped, or switching whether the owner's hidden rows are listed. Filters are compared normalized (address spelling, stream_id spelling/order/repetition, surrounding spaces on category, relation provider/id spelling), and the credential itself is not part of the cursor so another credential bound to the same wallet continues it.",
+            "description": "Continuation token from a previous page's meta_data.cursor. Empty is absent; every last page carries a null cursor, whether or not it holds a full page of rows. Repeated is 400 (parameter is repeated). Non-empty under scan_depth 0 is 429 on scan_depth. A token this route did not mint, one that does not decode, or one minted under other filters or the other hidden-row decision is 400 on cursor (cursor is invalid). Other filters means another category, data_provider, owner, set of stream ids, or relation pair (kind or stream), a filter added or dropped, or switching whether the owner's hidden rows are listed. Filters are compared normalized (address spelling, stream_id spelling/order/repetition, surrounding spaces on category, relation provider/id spelling), and the credential itself is not part of the cursor so another credential bound to the same wallet continues it.",
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -8148,7 +8148,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: invalid category, data_provider, owner, stream_id, relation pair (invalid value, missing partner key, or parent and child keys combined), or cursor (see parameter descriptions); non-empty include (include is not accepted); sort, order, offset, page, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor, category, data_provider, owner, stream_id, relation key, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then category, data_provider, owner, stream_id, relation pairs (both kinds together, missing key, provider, id), cursor, and finally scan_depth.",
+            "description": "invalid_argument: invalid category, data_provider, owner, stream_id, relation pair (invalid value, missing partner key, or parent and child keys combined), or cursor (see parameter descriptions); non-empty include (include is not accepted); sort, order, offset, page, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor, category, data_provider, owner, stream_id, relation key, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused before this check order, because the credential gate parses them before the request reaches this handler. Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then category, data_provider, owner, stream_id, relation pairs (both kinds together, missing key, provider, id), cursor, and finally scan_depth. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8198,7 +8198,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: credential limit exceeded on scan_depth (limit above scan_depth, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size), history_window (from or start older than a finite history window), rate, or concurrency",
+            "description": "resource_exhausted: credential limit exceeded on scan_depth (limit above scan_depth, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size), history_window (`from` or `start` older than a finite history window), rate, or concurrency",
             "content": {
               "application/json": {
                 "schema": {
@@ -8261,7 +8261,7 @@
             }
           },
           {
-            "description": "Continuation token from a previous page's meta_data.cursor; null on the last page even when it holds exactly limit rows. Repeated is 400 (parameter is repeated). Non-empty under scan_depth 0 is 429 on scan_depth. A token this route did not mint, one that does not decode, or one minted under another query, category, data_provider, or owner is 400 on cursor.",
+            "description": "Continuation token from a previous page's meta_data.cursor; null on the last page even when it holds exactly limit rows. Repeated is 400 (parameter is repeated). Non-empty under scan_depth 0 is 429 on scan_depth. A token this route did not mint, one that does not decode, one minted under another query, category, data_provider, or owner, or one minted under the other hidden-row decision (a cursor from a key that sees the owner's hidden streams is 400 under a key that does not, and the reverse) is 400 on cursor.",
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -8313,7 +8313,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: query is absent, invalid UTF-8/NUL, or exceeded the 5-second deadline (query took too long); limit is not a canonical positive integer (limit must be a positive integer); cursor is not a token this route minted for these filters; category is too long or invalid UTF-8/NUL; data_provider or owner is invalid; non-empty include (include is not accepted; empty include is treated as absent); query, category, data_provider, owner, cursor, or data_version is repeated (parameter is repeated); sort, order, offset, page, or any other unaccepted key is sent (parameter is not accepted, or on query when the key is empty); or from, to, start, or end does not parse (invalid window)",
+            "description": "invalid_argument: query is absent, invalid UTF-8/NUL, or exceeded the 5-second deadline (query took too long); limit is not a canonical positive integer (limit must be a positive integer); cursor is not a token this route minted for these filters (including a cursor from a key that sees the owner's hidden streams replayed under a key that does not, or the reverse); category is too long or invalid UTF-8/NUL; data_provider or owner is invalid; non-empty include (include is not accepted; empty include is treated as absent); query, category, data_provider, owner, cursor, or data_version is repeated (parameter is repeated); sort, order, offset, page, or any other unaccepted key is sent (parameter is not accepted, or on query when the key is empty); or from, to, start, or end does not parse (invalid window). Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8363,7 +8363,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: credential limit exceeded on scan_depth (limit above scan_depth, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size), history_window (from or start older than a finite history window), rate, or concurrency",
+            "description": "resource_exhausted: credential limit exceeded on scan_depth (limit above scan_depth, or non-empty cursor under scan_depth 0), page_size (limit above your key's page size), history_window (`from` or `start` older than a finite history window), rate, or concurrency",
             "content": {
               "application/json": {
                 "schema": {
@@ -8445,7 +8445,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: provider or id is invalid; include carries a token (include is not accepted); cursor, limit, sort, order, offset, page, or any other unaccepted key is sent (parameter is not accepted, or on query for an empty key); data_version is repeated (parameter is repeated); limit is not a canonical positive integer (limit must be a positive integer); or from, to, start, or end does not parse (invalid window). An unaccepted key or non-empty include is named before a repeated key, and within each check the key first in byte order is named.",
+            "description": "invalid_argument: provider or id is invalid; include carries a token (include is not accepted); cursor, limit, sort, order, offset, page, or any other unaccepted key is sent (parameter is not accepted, or on query for an empty key); data_version is repeated (parameter is repeated); limit is not a canonical positive integer (limit must be a positive integer); or from, to, start, or end does not parse (invalid window). An unaccepted key or non-empty include is named before a repeated key, and within each check the key first in byte order is named. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8505,7 +8505,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: credential limit exceeded on scan_depth (including a scan_depth of 0 before the read or with a non-empty cursor), page_size (limit above your key's page size), history_window (from or start older than a finite history window), rate, or concurrency",
+            "description": "resource_exhausted: credential limit exceeded on scan_depth (including a scan_depth of 0 before the read or with a non-empty cursor), page_size (limit above your key's page size), history_window (`from` or `start` older than a finite history window), rate, or concurrency",
             "content": {
               "application/json": {
                 "schema": {
@@ -8588,7 +8588,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: address is invalid; non-empty include (include is not accepted); cursor, limit, sort, order, offset, page, owner, wallet, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). An unaccepted key or non-empty include is named before a repeated key (first in byte order within each), and query keys are checked before address.",
+            "description": "invalid_argument: address is invalid; non-empty include (include is not accepted); cursor, limit, sort, order, offset, page, owner, wallet, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). An unaccepted key or non-empty include is named before a repeated key (first in byte order within each), and query keys are checked before address. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8648,7 +8648,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: credential limit exceeded on scan_depth (including a scan_depth of 0 before the read or with a non-empty cursor), page_size (limit above your key's page size), history_window (from or start older than a finite history window), rate, or concurrency",
+            "description": "resource_exhausted: credential limit exceeded on scan_depth (including a scan_depth of 0 before the read or with a non-empty cursor), page_size (limit above your key's page size), history_window (`from` or `start` older than a finite history window), rate, or concurrency",
             "content": {
               "application/json": {
                 "schema": {
@@ -8720,7 +8720,7 @@
             }
           },
           {
-            "description": "Version pin",
+            "description": "Version pin. Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -8800,7 +8800,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -8864,7 +8864,7 @@
             }
           },
           {
-            "description": "Version pin",
+            "description": "Version pin. Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -8944,7 +8944,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit: an allow-list reaching a full page of your key's page size is 429 on page_size (never a prefix); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit: an allow-list reaching a full page of your key's page size is 429 on page_size (never a prefix); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -9024,7 +9024,7 @@
             }
           },
           {
-            "description": "Version pin",
+            "description": "Version pin. Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -9074,7 +9074,7 @@
             }
           },
           "404": {
-            "description": "not_found: the request names nothing that exists",
+            "description": "not_found: missing stream or private stream",
             "content": {
               "application/json": {
                 "schema": {
@@ -9104,7 +9104,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (including explicit after older than history_window); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (including explicit `after` older than history_window); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -9208,7 +9208,7 @@
             }
           },
           {
-            "description": "Version pin",
+            "description": "Version pin. Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -9288,7 +9288,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (including base_time or from older than a finite history_window, page_size, scan_depth, rate, broadcast_rate, or concurrency); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (including `base_time` or `from` older than a finite history_window, page_size, scan_depth, rate or concurrency); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -9401,7 +9401,7 @@
             }
           },
           {
-            "description": "Version pin",
+            "description": "Version pin. Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -9451,7 +9451,7 @@
             }
           },
           "404": {
-            "description": "not_found: the request names nothing that exists",
+            "description": "not_found: missing stream or private stream",
             "content": {
               "application/json": {
                 "schema": {
@@ -9481,7 +9481,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (not available under a finite history_window; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits)",
+            "description": "resource_exhausted: error.details.lever names the limit (not available under a finite history_window; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits)",
             "content": {
               "application/json": {
                 "schema": {
@@ -9657,7 +9657,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (explicit from older than history_window before calling the node, series longer than limit/page_size without returning a prefix, series longer than scan_depth, or rate/broadcast_rate/concurrency); retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit (explicit `from` older than history_window before calling the node, series longer than limit/page_size without returning a prefix, series longer than scan_depth, or rate/concurrency); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -9737,7 +9737,7 @@
             }
           },
           {
-            "description": "Version pin",
+            "description": "Version pin. Absent, latest, or the current version returns the body. Any other value is 412 failed_precondition.",
             "name": "data_version",
             "in": "query",
             "schema": {
@@ -9817,7 +9817,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit: either height set under a finite history_window (without calling the node), or a height window with more child rows than scan_depth (on scan_depth) or your key's page size (on page_size), never a prefix; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit: either height set under a finite history_window (without calling the node), or a height window with more child rows than scan_depth (on scan_depth) or your key's page size (on page_size), never a prefix; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -9875,7 +9875,7 @@
         },
         "responses": {
           "200": {
-            "description": "data is TxBroadcast",
+            "description": "data is an object with tx_hash (the transaction's hash as the node computed it)",
             "content": {
               "application/json": {
                 "schema": {
@@ -9945,7 +9945,7 @@
             }
           },
           "503": {
-            "description": "unavailable: the write is not available: broadcast timeout, network in migration or halted, node catching up, node unreachable, node did not answer within 25 seconds, or any other transient node condition; the same envelope may succeed on retry",
+            "description": "unavailable: the write is not available: broadcast timeout, network in migration or halted, node catching up, node unreachable, node did not answer within 25 seconds, or any other transient node condition. A transaction answered with 503 may still have been accepted (the response was lost, not necessarily the transaction), so fetch the receipt by its hash before rebuilding it; resending the same envelope also returns 200 with that hash once the node holds it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9982,7 +9982,7 @@
         ],
         "responses": {
           "200": {
-            "description": "data is TxParams",
+            "description": "data is an object with sender (the canonical account identifier), nonce (the next advisory account nonce), and chain_id (the network chain id)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10032,7 +10032,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -10090,7 +10090,7 @@
         },
         "responses": {
           "200": {
-            "description": "data is TxPrepared",
+            "description": "data is an object with transaction (the unsigned envelope to sign and broadcast), signature_message (the exact printable-ASCII line to sign), fee (the fee estimate as a decimal string), nonce (the reserved account nonce), and chain_id (the network chain id)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10257,7 +10257,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -10374,7 +10374,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate, broadcast_rate, or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
