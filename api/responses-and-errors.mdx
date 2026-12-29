@@ -51,7 +51,7 @@ Send `meta_data.data_version` back as the `data_version` query parameter to ask 
 
 ## Data conventions
 
-- **Times** in requests are Unix seconds, a `YYYY-MM-DD` date in UTC, or an RFC 3339 timestamp. Times in responses are Unix seconds.
+- **Times** in requests are Unix seconds, a `YYYY-MM-DD` date in UTC, or an RFC 3339 timestamp. Some routes take only some of these forms, such as a date for daily fees, so check the parameter in the reference. Times in responses are Unix seconds.
 - **Counts** of rows, traders or fills are JSON numbers.
 - **Amounts** of tokens and collateral are decimal strings in base units. Parse them as big integers or decimals, not floats.
 - **Share quantities** are a JSON number when they fit a safe integer, and a decimal string when they do not. Handle both.
@@ -84,13 +84,13 @@ Branch on `error.code`. The message is for people and can change. `details` is p
 | 404 | `not_found` | The resource does not exist | None |
 | 409 | `namespace_unavailable` | The network does not offer this namespace | `network`, `namespace` |
 | 412 | `failed_precondition` | The `data_version` you pinned is not current | `field` |
-| 429 | `resource_exhausted` | You went over a limit on your key | `lever` |
+| 429 | `resource_exhausted` | You went over a limit on your key, or the node has too many waiting transactions | `lever`, or `field` when the node is full |
 | 500 | `internal` | The server failed. The message carries no internal detail | None |
 | 503 | `unavailable` | The answer is not ready, or a node cannot be reached | None |
 
 Two things are not errors. A list or filter that matches nothing is `200` with an empty `data`. An aggregate over nothing, such as the metrics of an unknown market, is `200` with zeros. A path that matches no route may return the plain text `404 page not found` with no JSON body, so check the status before you parse. A mistyped namespace takes this path and answers that plain `404`, not a JSON error and not `409`.
 
-A `503` can be retried after a short wait. Do not retry `400`, `401`, `403` or `429` without changing something.
+A `503` can be retried after a short wait. Do not retry `400`, `401` or `403` without changing something. A `429` on `rate`, `broadcast_rate` or `concurrency`, or with no `lever`, can be sent again after a wait. Any other `429` needs a smaller request or a key with higher limits.
 
 This program shows the pattern. It calls a keyed route and branches on the code. With no key set, it prints the `401` below:
 
@@ -206,6 +206,7 @@ Your key carries limits. When a request goes past one, the error says which in `
 |-------|------|---------|
 | `rate` | 429 | You are sending requests too fast. |
 | `concurrency` | 429 | Too many requests are in flight. |
+| `broadcast_rate` | 429 | You are broadcasting transactions too fast, or you hold too many prepared transactions. |
 | `page_size` | 429 | `limit` is larger than your key allows, or an answer is longer than your page size. |
 | `scan_depth` | 429 | The read would examine more rows than your key allows. |
 | `history_window` | 429 | You asked for data older than your key can read. |
@@ -228,9 +229,9 @@ Lists use one scheme, an opaque cursor:
 
 Do not parse or build a cursor. A cursor only works on the route that made it. There is no `offset` parameter. Each page starts strictly after the last row of the previous page, so a row is never repeated. `meta_data.cursor` is `null` on every last page, whether or not that page holds a full page of rows.
 
-Each page carries its own `meta_data.data_version`, computed from that page's rows or freshness. The version is per page, not per walk, so sending page one's `data_version` with a later page's `cursor` can return `412` `failed_precondition` on `data_version`. Pin only the page you are re-reading, and leave `data_version` out (or send `latest`) while walking a cursor.
+Each page carries its own `meta_data.data_version`, computed from that page's rows or freshness. A later page can have a different version, so sending page one's `data_version` with a later page's `cursor` can return `412` `failed_precondition` on `data_version`. Pin only the page you are re-reading, and leave `data_version` out (or send `latest`) while walking a cursor.
 
-Some reads are windows, not lists. They take `from` and `to` and do not take a cursor. Stream records, indexes, fees and open-interest history are windows. For a window, `limit` caps the number of points. If the answer is longer than your page size, the API returns `429` with `details.lever` set to `page_size`. It never returns part of the answer.
+Some reads are windows, not lists. They take `from` and `to` and do not take a cursor. Stream records, indexes, daily fees and open-interest history are windows. For stream records and indexes, `limit` is the most points you accept, and it defaults to your page size. An answer with more points is `429` with `details.lever` set to `page_size`, or `scan_depth` if it is past that limit too. Daily fees and open-interest history take no `limit`. If their window is too long for your key, the answer is `429` on `scan_depth`. None of these windows returns part of the answer.
 
 This program walks the whole list of active markets:
 
