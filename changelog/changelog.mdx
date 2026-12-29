@@ -17,6 +17,12 @@ The docs are relaunched with a new structure. The highlights:
 
 </Update>
 
+<Update label="December 29, 2026" description="Node v2.6.10">
+
+[Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.10). An optional upgrade, recommended soon for every node. A node checks what it receives from other nodes more strictly, fetches a missed block right away, and answers incomplete requests with a clear error. The `tn_cache` extension works again for read calls. See [optional extensions](/node-operator-guide#optional-extensions).
+
+</Update>
+
 <Update label="December 25, 2026" description="JavaScript SDK v0.7.23">
 
 [Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.23). Inserts up to 10 records for one 1 \$TRUF fee. Before, `insertRecords` cost 1 \$TRUF per record. It now throws an error for more than 10 records. Use the new `insertAll` for those: it sends one transaction per 10 records.
