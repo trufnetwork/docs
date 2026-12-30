@@ -233,7 +233,7 @@ Each page carries its own `meta_data.data_version`, computed from that page's ro
 
 Some reads are windows, not lists. They take `from` and `to` and do not take a cursor. Stream records, indexes, daily fees and open-interest history are windows. For stream records and indexes, `limit` is the most points you accept, and it defaults to your page size. An answer with more points is `429` with `details.lever` set to `page_size`, or `scan_depth` if it is past that limit too. Daily fees and open-interest history take no `limit`. If their window is too long for your key, the answer is `429` on `scan_depth`. None of these windows returns part of the answer.
 
-[Trending streams](/api-reference/markets/trending-streams-by-prediction-market-volume) also takes `from` and `to` and no cursor, but there `limit` is the most streams you get: 10 if you leave it out, and never more than 50.
+[Trending streams](/api-reference/markets/trending-streams-by-prediction-market-volume) also takes `from` and `to` and no cursor, but there `limit` is the most streams you get: 10 if you leave it out (or your page size if that is smaller), and never more than 50.
 
 This program walks the whole list of active markets:
 
