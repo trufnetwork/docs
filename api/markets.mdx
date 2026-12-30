@@ -11,7 +11,7 @@ A market has a `query_id`. Use it in the path of every market-specific route. A 
 
 Market routes answer from one of two places, and `meta_data.parts.self.source` tells you which:
 
-- **Indexed** reads come from the indexed database. They are paged, and they can trail the chain slightly. They cover the market list, history, metrics and open interest.
+- **Indexed** reads come from the indexed database, and they can trail the chain slightly. Lists are paged, except trending streams. These reads cover the market list, history, metrics, open interest and trending streams.
 - **Live** reads ask a node. They show the current state, have no cursor, and are never cached. They cover prices, the order book, depth, collateral checks and forecasts.
 
 ## Routes
@@ -26,6 +26,7 @@ Market routes answer from one of two places, and `meta_data.parts.self.source` t
 | [Market trades](/api-reference/markets/market-trades) and [Market activity](/api-reference/markets/market-activity) | Indexed | Fills and order events |
 | [Market volume and unique traders](/api-reference/markets/market-volume-and-unique-traders) | Indexed | Volume and trader counts |
 | [Total open interest](/api-reference/markets/total-open-interest) | Indexed | Open interest across markets |
+| [Trending streams](/api-reference/markets/trending-streams-by-prediction-market-volume) | Indexed | The streams whose markets traded the most, highest first |
 | [Market best prices](/api-reference/markets/market-best-prices) | Live | Best bid, best ask and spread |
 | [Market best prices for many markets](/api-reference/markets/market-best-prices-for-many-markets) | Live | The same for up to 128 markets |
 | [Market order book](/api-reference/markets/market-order-book) | Live | Every resting order for one outcome |
@@ -175,6 +176,20 @@ for await (const page of client.markets.markets({
 </CodeGroup>
 
 To read the whole list, follow the cursor. See [Pagination](/api/responses-and-errors#pagination).
+
+## Find trending streams
+
+This returns the streams whose markets traded the most over the last 7 days, highest volume first:
+
+```bash
+curl -s "https://api.trufscan.io/mainnet/v1/markets/trending?limit=5" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+- You get up to 10 streams. Send `limit` for more, 50 at most. There is no cursor.
+- `from` and `to` set another period. Send a `YYYY-MM-DD` date or an RFC 3339 time, not Unix seconds.
+- Volume is counted in one collateral at a time. On mainnet that is USDC (`eth_usdc`) unless you send `bridge`.
+- Until the `metadata` namespace is live, `include=metadata` adds no names, and streams that Trufscan hides are ranked too.
 
 ## Read live prices and the order book
 

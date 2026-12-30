@@ -80,10 +80,10 @@ Branch on `error.code`. The message is for people and can change. `details` is p
 |------|------|------|-----------|
 | 400 | `invalid_argument` | A parameter or body is invalid | `field` |
 | 401 | `unauthenticated` | The key is missing or rejected | None |
-| 403 | `permission_denied` | The key is valid but may not do this | `lever` |
+| 403 | `permission_denied` | The key is valid but may not do this, or the wallet may not make this edit | `lever`, or `field` for an edit |
 | 404 | `not_found` | The resource does not exist | None |
 | 409 | `namespace_unavailable` | The network does not offer this namespace | `network`, `namespace` |
-| 412 | `failed_precondition` | The `data_version` you pinned is not current | `field` |
+| 412 | `failed_precondition` | The `data_version` you pinned is not current, or a signed edit reuses a nonce | `field` |
 | 429 | `resource_exhausted` | You went over a limit on your key, or the node has too many waiting transactions | `lever`, or `field` when the node is full |
 | 500 | `internal` | The server failed. The message carries no internal detail | None |
 | 503 | `unavailable` | The answer is not ready, or a node cannot be reached | None |
@@ -232,6 +232,8 @@ Do not parse or build a cursor. A cursor only works on the route that made it. T
 Each page carries its own `meta_data.data_version`, computed from that page's rows or freshness. A later page can have a different version, so sending page one's `data_version` with a later page's `cursor` can return `412` `failed_precondition` on `data_version`. Pin only the page you are re-reading, and leave `data_version` out (or send `latest`) while walking a cursor.
 
 Some reads are windows, not lists. They take `from` and `to` and do not take a cursor. Stream records, indexes, daily fees and open-interest history are windows. For stream records and indexes, `limit` is the most points you accept, and it defaults to your page size. An answer with more points is `429` with `details.lever` set to `page_size`, or `scan_depth` if it is past that limit too. Daily fees and open-interest history take no `limit`. If their window is too long for your key, the answer is `429` on `scan_depth`. None of these windows returns part of the answer.
+
+[Trending streams](/api-reference/markets/trending-streams-by-prediction-market-volume) also takes `from` and `to` and no cursor, but there `limit` is the most streams you get: 10 if you leave it out (or your page size if that is smaller), and never more than 50.
 
 This program walks the whole list of active markets:
 

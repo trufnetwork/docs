@@ -33,7 +33,7 @@ Routes are grouped into namespaces. A network offers some of them, and `GET /{ne
 | `chain` | Blocks, transactions, counts and fees | Yes | Live | [Reference](/api-reference/chain/list-blocks) |
 | `bridge` | Transfers, balances and withdrawal proofs | Yes | Live | [Reference](/api-reference/bridge/wallet-balance-on-a-bridge) |
 | `credentials` | Mint a key, price and redeem a paid key, and publish verification keys | No | Live, except paid keys | [Authentication](/api/authentication#get-a-key) |
-| `metadata` | Stream listing, search and categories | Yes | Coming soon | None yet |
+| `metadata` | Stream listing, search, categories and signed edits | Yes | Coming soon | None yet |
 | `tx` | Prepare, broadcast and track transactions | Yes | Coming soon | [Transactions](/api/transactions) |
 
 A route in a namespace that is not live returns `409` with the code `namespace_unavailable`, even if you send no key.

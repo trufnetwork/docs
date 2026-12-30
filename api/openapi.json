@@ -5953,9 +5953,180 @@
         }
       }
     },
+    "/markets/trending": {
+      "get": {
+        "description": "Returns the streams with the most prediction-market volume over one collateral bridge and time window, highest volume first. The answer holds at most 50 streams and is not paged: `meta_data.cursor` is null and there is no `cursor`.\nVolume is ranked within one `bridge` and never summed across bridges, because two bridges' cents are not comparable. `bridge` defaults to the network's principal collateral (`eth_usdc` on mainnet, `hoodi_tt2` on testnet); a network with no default requires it.\nThe window is a trailing 7 days ending now by default. `from` and `to` override it (same formats as the metrics routes); a `from` older than your key's history window is 429 on `history_window`, and a window of more days than your key's `scan_depth` is 429 on `scan_depth` (the default window counts as at most 8). `meta_data.bridge`, `meta_data.from`, and `meta_data.to` echo the resolved bridge and window, with the times in Unix seconds.\n\n- **Ranking:** Each stream's `volume_cents` is the sum of the `volume_cents` that `/markets/{id}/metrics` returns for its markets over the same bridge and window. Streams are ordered by `volume_cents` descending, ties by `data_provider` then `stream_id` ascending.\n- **Hidden streams:** On a network that offers `metadata` (see `/capabilities`), only streams that search shows are ranked: a hidden stream, or one with no metadata record, takes no place. On a network that does not offer `metadata`, every stream with volume is ranked, hidden ones included.\n- **`include=metadata`:** Folds the stream's descriptive record (name and logo) onto each row. On a network that does not offer `metadata`, the key is omitted and `meta_data.includes.metadata` is `unavailable`.\n- **Fields and empty results:** `volume_cents` is a decimal string; `fill_count` and `unique_traders` are JSON numbers; `data_provider` and `stream_id` are bare lowercase hex. A window with no volume, or a `bridge` with no markets, returns 200 with an empty array.\n- **Versioning and caching:** `data_version` covers the body, every requested part, and the end of the window. Without `to` the window ends at the second of the request, so the version changes every second; send the same `to` each time you use `data_version`. To reuse `meta_data.to`, send it as RFC3339. The response is `Cache-Control: no-store`.",
+        "summary": "Trending streams by prediction-market volume",
+        "parameters": [
+          {
+            "description": "Collateral bridge to rank within. Defaults to the network's principal collateral (eth_usdc on mainnet, hoodi_tt2 on testnet).",
+            "name": "bridge",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Window start, YYYY-MM-DD (UTC midnight) or RFC3339. Omitted starts the window 7 days before to (or the beginning of your key's history, whichever is later). A from older than a finite history window is 429 on history_window.",
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Window end, YYYY-MM-DD (UTC, that whole day included) or RFC3339. Omitted ends the window at the current time. With no from, a to before the start of your key's history returns 200 with data: [].",
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of streams. Defaults to 10 (or your key's page size if smaller); at most 50. Above your key's page size is 429 on page_size; above 50 is 400 on limit (limit is above 50).",
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated namespaces to fold onto each stream: metadata.",
+            "name": "include",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Absent, latest, or the current version returns the ranking. Any other value is 412 failed_precondition. Send the same `to` each time; without `to` the version changes every second.",
+            "name": "data_version",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/api.v1Response"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/api.v1TrendingStream"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names the field to fix",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: send a valid key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: the key does not allow this request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: this network does not offer the namespace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: data_version is stale; re-read without the pin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the read is not available; retry later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Markets"
+        ],
+        "x-mint": {
+          "metadata": {
+            "tag": "Live"
+          }
+        }
+      }
+    },
     "/markets/{id}": {
       "get": {
-        "description": "Returns one market by its query id.\nThis is a single-entity read and is not paged.\n\n- **Path matching:** Any one-segment path under `/markets` other than the literal routes (`metrics`, `discovery`, `open-interest`, `forecast`, `prices`, `rounds`) matches this route, so a non-integer segment such as `/markets/participants` is 400 on `id`.\n- **Versioning and caching:** `data_version` is the market's `created_at` height plus the sha256 of the JSON `data` and `meta_data.parts`, so a joined metadata change or settlement moves it. The response is `Cache-Control: no-store`.",
+        "description": "Returns one market by its query id.\nThis is a single-entity read and is not paged.\n\n- **Path matching:** Any one-segment path under `/markets` other than the literal routes (`metrics`, `discovery`, `open-interest`, `forecast`, `prices`, `rounds`, `trending`) matches this route, so a non-integer segment such as `/markets/participants` is 400 on `id`.\n- **Versioning and caching:** `data_version` is the market's `created_at` height plus the sha256 of the JSON `data` and `meta_data.parts`, so a joined metadata change or settlement moves it. The response is `Cache-Control: no-store`.",
         "summary": "Get a market",
         "parameters": [
           {
@@ -8543,6 +8714,151 @@
             "tag": "Coming soon"
           }
         }
+      },
+      "post": {
+        "description": "Changes the metadata fields that are sent and returns the stream as `GET` on the same path does.\nThe edit is signed by a wallet, which is a check of its own besides the credential.\n\n- **Who may edit:** The wallet in `owner_wallet`. When that is an agent wallet, also its owner and its agent. To link a data source, the wallet must be able to act for the owner of the data source in the same way.\n- **Signature:** `signature` is the wallet's `personal_sign` over `TRUF.NETWORK metadata edit v1 | Network: <network> | Resource: streams/<provider>/<id> | Content SHA-256: <digest> | Nonce: <nonce> | Expires: <expires_at>`. `<provider>` is the path address as lowercase hex with `0x`, and `<id>` is the plaintext st\u2026 id, whichever form the path has. `<digest>` is the lowercase hex sha256 of the bytes of `fields` exactly as they are in the body.\n- **Fields:** Only the fields that are sent change. `null` or an empty value clears one, except `display_name` and `is_shown`. Text and labels are trimmed, and empty and repeated labels are dropped.\n- **New streams:** A stream that is on the chain and not in the metadata yet can be edited too. Its type and owner are read from the node, and the edit adds it to the metadata.\n- **When it shows:** The stream, the stream list, and search show the edit at once, and the category list within 60 seconds.\n- **Retry:** After a 5xx or a lost connection, send the same body again until it expires. A 412 on `nonce` then means the first one was saved.\n- **Caching:** The response is `Cache-Control: no-store`.",
+        "summary": "Edit stream metadata",
+        "parameters": [
+          {
+            "description": "Data provider address with an optional 0x prefix and hex in either case.",
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stream id: the plaintext st\u2026 id or the canonical hex of its UTF-8 bytes, each with an optional 0x prefix.",
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.MetadataStreamEditRequest"
+              }
+            }
+          },
+          "description": "The edit and its signature, one JSON object of at most 64 KiB. Any other key is 400 on body.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.MetadataStreamResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names what to fix: a query parameter, provider, id, body, wallet, fields, nonce, expires_at, signature, or one field of the edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: credential is missing or rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: on field wallet, the wallet may not edit this stream or link this data source; on a lever, the credential does not allow the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: stream not found, because neither the metadata nor the chain has it, or data source not found for the data_source_id that was sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: metadata is not offered on this network",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: the wallet already used this nonce, so an edit with it was saved before; sign the next edit with a new nonce",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: credential limit exceeded; error.details.lever names the limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: nothing was saved; retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: edits are not enabled on this network, the read or the wallet check is not available, or the edit could not be confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Metadata"
+        ],
+        "x-mint": {
+          "metadata": {
+            "tag": "Coming soon"
+          }
+        }
       }
     },
     "/metadata/users/{address}": {
@@ -8669,6 +8985,132 @@
           },
           "503": {
             "description": "unavailable: the read is not available: the read could not start or took longer than 5 seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Metadata"
+        ],
+        "x-mint": {
+          "metadata": {
+            "tag": "Coming soon"
+          }
+        }
+      },
+      "post": {
+        "description": "Changes the profile fields that are sent and returns the profile as `GET` on the same path does.\nThe edit is signed by a wallet, which is a check of its own besides the credential.\n\n- **Who may edit:** The wallet itself. For an agent wallet, also its owner and its agent.\n- **Signature:** `signature` is the wallet's `personal_sign` over `TRUF.NETWORK metadata edit v1 | Network: <network> | Resource: users/<address> | Content SHA-256: <digest> | Nonce: <nonce> | Expires: <expires_at>`. `<address>` is the path address as lowercase hex with `0x`. `<digest>` is the lowercase hex sha256 of the bytes of `fields` exactly as they are in the body.\n- **Fields:** Only the fields that are sent change, and `null` or an empty string clears one. Text is trimmed.\n- **Retry:** After a 5xx or a lost connection, send the same body again until it expires. A 412 on `nonce` then means the first one was saved.\n- **Caching:** The response is `Cache-Control: no-store`.",
+        "summary": "Edit a wallet profile",
+        "parameters": [
+          {
+            "description": "Wallet address of the profile, with an optional 0x and hex in either case.",
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/api.MetadataUserEditRequest"
+              }
+            }
+          },
+          "description": "The edit and its signature, one JSON object of at most 64 KiB. Any other key is 400 on body.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.MetadataUserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: error.details.field names what to fix: a query parameter, address, body, wallet, fields, nonce, expires_at, signature, or one field of the edit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated: credential is missing or rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied: on field wallet, the wallet may not edit this profile; on a lever, the credential does not allow the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "namespace_unavailable: metadata is not offered on this network",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "failed_precondition: the wallet already used this nonce, so an edit with it was saved before; sign the next edit with a new nonce",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "resource_exhausted: credential limit exceeded; error.details.lever names the limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal: nothing was saved; retry, and report it if it persists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: edits are not enabled on this network, the wallet check is not available, or the edit could not be confirmed",
             "content": {
               "application/json": {
                 "schema": {
@@ -11553,6 +11995,117 @@
           }
         }
       },
+      "api.MetadataStreamEditFields": {
+        "type": "object",
+        "properties": {
+          "available_chains": {
+            "description": "At most 20 labels of at most 128 bytes each. null or [] clears the list.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "categories": {
+            "description": "At most 20 labels of at most 128 bytes each. null or [] clears the list.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "data_source_id": {
+            "description": "The source_id of the one data source the stream is linked to, in place of every link it has. null or \"\" unlinks the stream.",
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "description": "At most 2000 characters. Line breaks are kept.",
+            "type": "string",
+            "nullable": true
+          },
+          "display_name": {
+            "description": "At most 100 characters. It cannot be cleared.",
+            "type": "string"
+          },
+          "geography": {
+            "description": "At most 75 characters.",
+            "type": "string",
+            "nullable": true
+          },
+          "is_shown": {
+            "description": "false hides the stream from the lists and from search, except for its owner. It cannot be cleared.",
+            "type": "boolean"
+          },
+          "logo_src": {
+            "description": "An https image address, at most 2048 characters.",
+            "type": "string",
+            "nullable": true
+          },
+          "methodology": {
+            "description": "A web address, at most 2048 characters.",
+            "type": "string",
+            "nullable": true
+          },
+          "tags": {
+            "description": "At most 20 labels of at most 128 bytes each. null or [] clears the list.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "tick_rate": {
+            "description": "At most 20 characters.",
+            "type": "string",
+            "nullable": true
+          },
+          "ticker": {
+            "description": "At most 10 characters.",
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "description": "At most 20 characters.",
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "api.MetadataStreamEditRequest": {
+        "type": "object",
+        "required": [
+          "expires_at",
+          "fields",
+          "nonce",
+          "signature",
+          "wallet"
+        ],
+        "properties": {
+          "expires_at": {
+            "description": "Unix seconds, after the current time and at most 600 seconds ahead of it.",
+            "type": "integer",
+            "example": 1766600000
+          },
+          "fields": {
+            "$ref": "#/components/schemas/api.MetadataStreamEditFields"
+          },
+          "nonce": {
+            "description": "32 lowercase hex characters picked by the client. A wallet can use each value once.",
+            "type": "string",
+            "example": "000102030405060708090a0b0c0d0e0f"
+          },
+          "signature": {
+            "description": "The wallet's personal_sign over the edit message, 65 bytes of hex.",
+            "type": "string"
+          },
+          "wallet": {
+            "description": "Address of the wallet that signs the edit. It can differ from the wallet the credential is bound to.",
+            "type": "string",
+            "example": "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"
+          }
+        }
+      },
       "api.MetadataStreamResponse": {
         "type": "object",
         "properties": {
@@ -11617,6 +12170,75 @@
           "website": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "api.MetadataUserEditFields": {
+        "type": "object",
+        "properties": {
+          "bio": {
+            "description": "At most 500 characters. Line breaks are kept.",
+            "type": "string",
+            "nullable": true
+          },
+          "company_name": {
+            "description": "At most 100 characters.",
+            "type": "string",
+            "nullable": true
+          },
+          "github": {
+            "description": "A web address that contains github.com, at most 2048 characters.",
+            "type": "string",
+            "nullable": true
+          },
+          "linkedin": {
+            "description": "A web address that contains linkedin.com, at most 2048 characters.",
+            "type": "string",
+            "nullable": true
+          },
+          "profile_picture": {
+            "description": "An https image address, at most 2048 characters.",
+            "type": "string",
+            "nullable": true
+          },
+          "website": {
+            "description": "A web address, at most 2048 characters.",
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "api.MetadataUserEditRequest": {
+        "type": "object",
+        "required": [
+          "expires_at",
+          "fields",
+          "nonce",
+          "signature",
+          "wallet"
+        ],
+        "properties": {
+          "expires_at": {
+            "description": "Unix seconds, after the current time and at most 600 seconds ahead of it.",
+            "type": "integer",
+            "example": 1766600000
+          },
+          "fields": {
+            "$ref": "#/components/schemas/api.MetadataUserEditFields"
+          },
+          "nonce": {
+            "description": "32 lowercase hex characters picked by the client. A wallet can use each value once.",
+            "type": "string",
+            "example": "000102030405060708090a0b0c0d0e0f"
+          },
+          "signature": {
+            "description": "The wallet's personal_sign over the edit message, 65 bytes of hex.",
+            "type": "string"
+          },
+          "wallet": {
+            "description": "Address of the wallet that signs the edit. It can differ from the wallet the credential is bound to.",
+            "type": "string",
+            "example": "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"
           }
         }
       },
@@ -13434,6 +14056,29 @@
           "meta_data": {},
           "ok": {
             "type": "boolean"
+          }
+        }
+      },
+      "api.v1TrendingStream": {
+        "type": "object",
+        "properties": {
+          "data_provider": {
+            "type": "string"
+          },
+          "fill_count": {
+            "type": "integer"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/api.StreamMirror"
+          },
+          "stream_id": {
+            "type": "string"
+          },
+          "unique_traders": {
+            "type": "integer"
+          },
+          "volume_cents": {
+            "type": "string"
           }
         }
       },
