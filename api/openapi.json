@@ -391,7 +391,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency; on page_size send a smaller limit or use a key with a larger page size; on scan_depth a smaller limit can read a few more rows, but reading deeper than your key's scan_depth needs a key with a larger scan_depth",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency; on page_size send a smaller limit or use a key with a larger page size; on scan_depth a smaller limit can read a few more rows, but reading deeper than your key's scan_depth needs a key with a larger scan_depth; on history_window use a key with a full history window",
             "content": {
               "application/json": {
                 "schema": {
@@ -2401,7 +2401,7 @@
         "summary": "Daily protocol fees",
         "parameters": [
           {
-            "description": "First day, YYYY-MM-DD UTC. Defaults to 29 days before to; a finite history window moves that default to the first whole UTC day at or after the floor when that day is later. A range longer than 366 inclusive days is 400 invalid_argument on from. The cap applies to every key.",
+            "description": "First day, YYYY-MM-DD UTC. Defaults to 29 days before `to`; a finite history window moves that default to the first whole UTC day at or after the floor when that day is later. A range longer than 366 inclusive days is 400 invalid_argument on `from`. The cap applies to every key.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -2409,7 +2409,7 @@
             }
           },
           {
-            "description": "Last day, YYYY-MM-DD UTC. With from omitted, a to before the history floor's first whole UTC day returns 200 with no days.",
+            "description": "Last day, YYYY-MM-DD UTC. With `from` omitted, a `to` before the history floor's first whole UTC day returns 200 with no days.",
             "name": "to",
             "in": "query",
             "schema": {
@@ -3336,7 +3336,7 @@
     },
     "/credentials/redemptions": {
       "post": {
-        "description": "Exchanges one on-chain payment transaction for a signed credential.\nThis is a single-action redemption route (not paged); no credential is needed, and an `Authorization` header is ignored.\n\n- **Qualifying payment:** A payment is one successful direct call of an action the quote names, alone in its transaction, with the treasury address as the first argument and the amount in base units as the second. A native transfer, several calls in one transaction, and a payment from an agent wallet are not payments.\n- **Idempotency and stacking:** Calling again with the same transaction and a valid signature returns the same credential and expiry (also after the period has ended) and does not extend the period. Payments from one wallet for the same preset stack: a payment made before the current period ends adds its time to the end, and a gap between payments is not credited; the new credential carries the total and earlier credentials keep their own expiry.\n- **Pricing and quotes:** Time is credited from the amount paid at the rate near the payment's block, and the paid period starts at that block time, not at redemption, so redeeming late does not extend it. When the payment matches a quote valid at that block, the quoted days are kept even if the rate moved a little (a quote has no effect on a payment in a USD asset). A preset with a bulk discount credits whole days. One payment has a maximum period, and an amount above it is not credited.\n- **Caching:** The response is `Cache-Control: no-store`.",
+        "description": "Exchanges one on-chain payment transaction for a signed credential.\nThis is a single-action redemption route (not paged); no credential is needed, and an `Authorization` header is ignored.\n\n- **Qualifying payment:** A payment is one successful direct call of an action the quote names, alone in its transaction, with the treasury address as the first argument and the amount in base units as the second. A native transfer, several calls in one transaction, and a payment from an agent wallet are not payments.\n- **Idempotency and stacking:** Calling again with the same transaction and a valid signature returns the same credential and expiry (also after the period has ended) and does not extend the period. Payments from one wallet for the same preset stack: a payment made before the current period ends adds its time to the end, and a gap between payments is not credited; the new credential carries the total and earlier credentials keep their own expiry.\n- **Pricing and quotes:** Time is credited from the amount paid at the rate near the payment's block, and the paid period starts at that block time (or at the end of a period still running then), not at redemption, so redeeming late does not extend it. When the payment matches a quote valid at that block, the quoted days are kept even if the rate moved a little (a quote has no effect on a payment in a USD asset). A preset with a bulk discount credits whole days. One payment has a maximum period, and an amount above it is not credited.\n- **Caching:** The response is `Cache-Control: no-store`.",
         "summary": "Redeem a payment for a credential",
         "parameters": [],
         "requestBody": {
@@ -3822,7 +3822,7 @@
             }
           },
           {
-            "description": "Unix seconds splitting upcoming from overdue. Must be within 24 hours of server time; sent with a cursor, it replaces the `as_of` the cursor pinned.",
+            "description": "Unix seconds splitting upcoming from overdue. Must be within 24 hours of server time, also when a cursor carries it; sent with a cursor, it replaces the one the cursor carries.",
             "name": "as_of",
             "in": "query",
             "schema": {
@@ -3846,7 +3846,7 @@
             }
           },
           {
-            "description": "Opaque cursor from meta_data.cursor; carries as_of across pages, and an explicit as_of replaces it.",
+            "description": "Opaque cursor from meta_data.cursor; carries `as_of` across pages.",
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -3966,7 +3966,7 @@
     },
     "/markets/forecast": {
       "get": {
-        "description": "Collapses one market's bucket order books into the single implied value and confidence band around it, read live from the node.\nThis is a single-entity read and is not paged (`meta_data.cursor` is null).\n\n- **Output fields:** `data` carries `value`, `value_basis`, `p10`, `p90`, `p10_basis`, `p90_basis`, `margin_of_error`, `low`, `high`, `sigma`, `method`, `multimodal`, `probabilities`, and `warnings`. `probabilities` is in ascending bound order (open-below first), not `query_ids` order, and each percentile's basis is `interior`, `tail`, or `unresolved`. Under `rank`, `p10` and `p90` are the 10th-to-90th percentile band and `margin_of_error` is half its width (`(p90 - p10) / 2`); `low` and `high` are the symmetric band from `value - margin_of_error` to `value + margin_of_error`, not the percentiles themselves. A market whose books imply nothing usable returns 200 with `data: null`.\n- **`rank` vs `discrete` method:** With 3 or more buckets whose bounds are all known, `method` is `rank`: `value` and the band are read off the implied CDF, and a percentile falling in an open edge bucket reports that bucket's outer strike with basis `tail`. With 2 buckets, or a bucket below the highest with no upper bound, `method` is `discrete`: `value` is a probability-weighted point over the buckets rather than a CDF read, and `p10` and `p90` are always null while `margin_of_error`, `low`, and `high` are still populated.\n- **`_v2` markets:** The `_v2` `action_id` values are `index_change_in_range_v2`, `price_above_threshold_v2`, `price_below_threshold_v2`, and `value_in_range_v2`; those markets can resolve YES, NO, or INVALID. A set of `_v2` markets carries a warning that each YES price includes the $0.50 an INVALID result pays per share, so its probabilities include that refund value.\n- **Limits, history floor, versioning, and caching:** Each id counts as 1 toward your key's `scan_depth`. A finite `history_window` does not bound this point-in-time read. `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`. The response is `Cache-Control: no-store`.",
+        "description": "Collapses one market's bucket order books into the single implied value and confidence band around it, read live from the node.\nThis is a single-entity read and is not paged (`meta_data.cursor` is null).\n\n- **Output fields:** `data` carries `value`, `value_basis`, `p10`, `p90`, `p10_basis`, `p90_basis`, `margin_of_error`, `low`, `high`, `sigma`, `method`, `multimodal`, `probabilities`, and `warnings`. `probabilities` is in ascending bound order (open-below first), not `query_ids` order, and each percentile's basis is `interior`, `tail`, or `unresolved`. Under `rank`, `p10` and `p90` are the 10th-to-90th percentile band and `margin_of_error` is half its width (`(p90 - p10) / 2`); `low` and `high` are the symmetric band from `value - margin_of_error` to `value + margin_of_error`, not the percentiles themselves. A market whose books imply nothing usable returns 200 with `data: null`.\n- **`rank` vs `discrete` method:** With 3 or more buckets whose bounds are all known, `method` is `rank`: `value` and the band are read off the implied CDF, and a percentile falling in an open edge bucket reports that bucket's outer strike with basis `tail`. With 2 buckets, or a bucket below the highest with no upper bound, `method` is `discrete`: `value` is a probability-weighted point over the buckets rather than a CDF read, and `p10` and `p90` are always null (their basis still reads `interior`). `margin_of_error`, `low`, and `high` are still sent but do not come from percentiles: with 2 buckets split at one strike, one open below it and one open above it, `value` is that strike and `margin_of_error` is 0 apart from rounding, which does not mean certainty.\n- **`_v2` markets:** The `_v2` `action_id` values are `index_change_in_range_v2`, `price_above_threshold_v2`, `price_below_threshold_v2`, and `value_in_range_v2`; those markets can resolve YES, NO, or INVALID. A set of `_v2` markets carries a warning that each YES price includes the $0.50 an INVALID result pays per share, so its probabilities include that refund value.\n- **Limits, history floor, versioning, and caching:** Each id counts as 1 toward your key's `scan_depth`. A finite `history_window` does not bound this point-in-time read. `meta_data.parts.self` is `{source: live, at: <chain height>, unit: height}`. The response is `Cache-Control: no-store`.",
         "summary": "Market forecast",
         "parameters": [
           {
@@ -4059,7 +4059,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (send fewer ids); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, on scan_depth send fewer ids, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4105,7 +4105,7 @@
         "summary": "Protocol volume and unique traders",
         "parameters": [
           {
-            "description": "Window start, YYYY-MM-DD or RFC3339. Omitted `from` starts the window at the beginning of your key's history; a `from` older than a finite history window is 429 on history_window.",
+            "description": "Window start, YYYY-MM-DD (UTC midnight) or RFC3339. Omitted `from` starts the window at the beginning of your key's history; a `from` older than a finite history window is 429 on history_window.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -4113,7 +4113,7 @@
             }
           },
           {
-            "description": "Window end, YYYY-MM-DD or RFC3339. Omitted `to` ends the window at the current time.",
+            "description": "Window end, YYYY-MM-DD (UTC, that whole day included) or RFC3339. Omitted `to` ends the window at the current time. With no `from`, a `to` before the beginning of your key's history returns 200 with zeros.",
             "name": "to",
             "in": "query",
             "schema": {
@@ -4199,7 +4199,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (a `from` older than a finite history_window is history_window); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4357,11 +4357,11 @@
     },
     "/markets/open-interest/history": {
       "get": {
-        "description": "Returns the open interest time series over a window (not a paged list).\n\n- **Buckets, fields, and history floor:** Buckets report the level at the end of each bucket; a bucket with nothing recorded is absent. `shares_total` and per-bridge shares stay decimal strings. A finite history window bounds the start: a window that ends before the floor returns 200 with no points, but only when no `from` is sent, because an explicit `from` older than a finite history window is 429 on history_window.",
+        "description": "Returns the open interest time series over a window (not a paged list).\n\n- **Buckets, fields, and history floor:** Buckets report the level at the end of each bucket; a bucket with nothing recorded is absent. `shares_total` and per-bridge shares stay decimal strings. A finite history window bounds the start: with no `from`, a window that ends before the floor returns 200 with no points.",
         "summary": "Open interest history",
         "parameters": [
           {
-            "description": "Window start, YYYY-MM-DD or RFC3339. Omitted `from` defaults to 30 days before `to` (raised to your key's history floor when the floor is more recent); an explicit `from` older than a finite history window is 429 on history_window.",
+            "description": "Window start, YYYY-MM-DD (UTC midnight) or RFC3339. Omitted `from` defaults to 30 days before `to` (raised to your key's history floor when the floor is more recent); an explicit `from` older than a finite history window is 429 on history_window.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -4369,7 +4369,7 @@
             }
           },
           {
-            "description": "Window end, YYYY-MM-DD or RFC3339. Omitted `to` ends the window at the current time.",
+            "description": "Window end, YYYY-MM-DD (UTC, that whole day included) or RFC3339. Omitted `to` ends the window at the current time.",
             "name": "to",
             "in": "query",
             "schema": {
@@ -4413,7 +4413,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.message says which parameter to fix",
+            "description": "invalid_argument: error.message says what to fix, and error.details.field names the parameter when the message names none",
             "content": {
               "application/json": {
                 "schema": {
@@ -4463,7 +4463,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (a `from` older than a finite history_window is history_window); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -4526,7 +4526,7 @@
             }
           },
           {
-            "description": "Window end, Unix seconds. With only `end` sent, `start` defaults to your key's history floor, so an `end` before that floor is 400 on start.",
+            "description": "Window end, Unix seconds. With only `end` sent, `start` defaults to your key's history floor, so an `end` before that floor is 400 on `start`.",
             "name": "end",
             "in": "query",
             "schema": {
@@ -5725,7 +5725,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (send fewer ids); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, on scan_depth send fewer ids, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6541,7 +6541,7 @@
             }
           },
           {
-            "description": "Window start, YYYY-MM-DD or RFC3339. Omitted `from` starts the window at the beginning of your key's history; a `from` older than a finite history window is 429 on history_window.",
+            "description": "Window start, YYYY-MM-DD (UTC midnight) or RFC3339. Omitted `from` starts the window at the beginning of your key's history; a `from` older than a finite history window is 429 on history_window.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -6549,7 +6549,7 @@
             }
           },
           {
-            "description": "Window end, YYYY-MM-DD or RFC3339. Omitted `to` ends the window at the current time.",
+            "description": "Window end, YYYY-MM-DD (UTC, that whole day included) or RFC3339. Omitted `to` ends the window at the current time. With no `from`, a `to` before the beginning of your key's history returns 200 with zeros.",
             "name": "to",
             "in": "query",
             "schema": {
@@ -6635,7 +6635,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit (a `from` older than a finite history_window is history_window); retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -6945,7 +6945,7 @@
     },
     "/markets/{id}/snapshots": {
       "get": {
-        "description": "Returns a market's order book snapshots as a cursor-paged list (`mode=raw`, default) or a bounded chart window (`mode=chart`).\nIn `mode=raw`, pages use an opaque exclusive keyset `cursor` over `(block_height, id)`.\n\n- **Bounds:** `from_block`/`to_block` and `from_timestamp`/`to_timestamp` are mutually exclusive, and a pair whose start is above its end is 400. `from_timestamp` requires `to_timestamp`, while `from_block` does not. On `mode=raw`, a 0 or blank bound is no bound, so `to_block=0` or `to_timestamp=0` alone returns every row, and an end of 0 or blank beside a start above 0 is 400. `mode=chart` needs both bounds and reads 0 as a value.\n- **Fields and history floor:** `yes_volume` and `no_volume` are JSON numbers when they fit a safe integer and decimal strings when they do not, on both modes. A finite history window excludes every snapshot older than the floor, including one a cursor or an explicit `from_timestamp` or block range would otherwise reach.",
+        "description": "Returns a market's order book snapshots as a cursor-paged list (`mode=raw`, default) or a bounded chart window (`mode=chart`).\nIn `mode=raw`, pages use an opaque exclusive keyset `cursor` over `(block_height, id)`.\n\n- **Bounds:** `from_block`/`to_block` and `from_timestamp`/`to_timestamp` are mutually exclusive, and a pair whose start is above its end is 400. On `mode=raw`, a 0 or empty bound is no bound, so `to_block=0` or `to_timestamp=0` alone returns every row, but an end of 0 beside a start above 0 is 400. `mode=chart` needs both bounds and reads 0 as a value.\n- **Fields and history floor:** `yes_volume` and `no_volume` are JSON numbers when they fit a safe integer and decimal strings when they do not, on both modes. A finite history window excludes every snapshot older than the floor, including one a cursor or an explicit `from_timestamp` or block range would otherwise reach.",
         "summary": "Market snapshots",
         "parameters": [
           {
@@ -6982,7 +6982,7 @@
             }
           },
           {
-            "description": "Start Unix seconds.",
+            "description": "Start Unix seconds. Needs `to_timestamp`.",
             "name": "from_timestamp",
             "in": "query",
             "schema": {
@@ -7474,7 +7474,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: cursor is not a token this route minted or does not decode (cursor is invalid); non-empty include (include is not accepted); sort, order, offset, page, category, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then cursor, then scan_depth. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
+            "description": "invalid_argument: cursor is not a token this route minted or does not decode (cursor is invalid); non-empty include (include is not accepted); sort, order, offset, page, category, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable `from`, `to`, `start`, or `end` (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused before this check order. Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then cursor, then scan_depth. Every 400 names the parameter to fix in `error.details.field`: the missing one when a parameter is required, the key itself when it is not accepted (`query` for an empty key), and the invalid or repeated parameter otherwise.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7638,7 +7638,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: invalid owner, data_provider, stream_id, stream pair (missing partner key), or cursor (see parameter descriptions); non-empty include (include is not accepted); sort, order, offset, page, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor, owner, data_provider, stream_id, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then owner, stream pair (missing key, provider, id), cursor, and finally scan_depth. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
+            "description": "invalid_argument: invalid owner, data_provider, stream_id, stream pair (missing partner key), or cursor (see parameter descriptions); non-empty include (include is not accepted); sort, order, offset, page, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor, owner, data_provider, stream_id, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable `from`, `to`, `start`, or `end` (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused before this check order. Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then owner, stream pair (missing key, provider, id), cursor, and finally scan_depth. Every 400 names the parameter to fix in `error.details.field`: the missing one when a parameter is required, the key itself when it is not accepted (`query` for an empty key), and the invalid or repeated parameter otherwise.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7771,7 +7771,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: id is invalid (data source id is invalid); non-empty include (include is not accepted); cursor, limit, sort, order, offset, page, owner, data_provider, stream_id, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). An unaccepted key or non-empty include is named before a repeated key (first in byte order within each), and query keys are checked before id. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
+            "description": "invalid_argument: id is invalid (data source id is invalid); non-empty include (include is not accepted); cursor, limit, sort, order, offset, page, owner, data_provider, stream_id, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable `from`, `to`, `start`, or `end` (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused first. Then an unaccepted key or non-empty include is named before a repeated key (first in byte order within each), and query keys are checked before id. Every 400 names the parameter to fix in `error.details.field`: the missing one when a parameter is required, the key itself when it is not accepted (`query` for an empty key), and the invalid or repeated parameter otherwise.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7801,7 +7801,7 @@
             }
           },
           "404": {
-            "description": "not_found: data source not found; no row exists for this id. An empty id, or one holding a slash that cleaning does not redirect, returns a plain-text 404 page not found; a path with //, ., or .. is a 301 to the cleaned path before this check (see `id`).",
+            "description": "not_found: data source not found; no row exists for this id. An empty id, or one holding a slash that cleaning does not redirect, returns a plain-text 404 page not found; a path holding // or a . or .. segment is a 301 to the cleaned path before this check (see `id`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -7877,7 +7877,7 @@
         "summary": "Network stats and their history",
         "parameters": [
           {
-            "description": "Absent or empty returns the entity (newest sample of every series); setting from, to, or limit with a non-empty value and no series is 400 on series (series is required). When set, returns a window of that series (matched exactly); any other value is 400 on series (series is invalid). Repeated is 400 (parameter is repeated).",
+            "description": "Absent or empty returns the entity (newest sample of every series); setting `from`, `to`, or `limit` with a non-empty value and no series is 400 on series (series is required). When set, returns a window of that series (matched exactly); any other value is 400 on series (series is invalid). Repeated is 400 (parameter is repeated).",
             "name": "series",
             "in": "query",
             "schema": {
@@ -7892,7 +7892,7 @@
             }
           },
           {
-            "description": "Inclusive window start, with series only. Unix seconds, YYYY-MM-DD (UTC midnight), or RFC3339, read as a whole unix second (fraction dropped). Empty is absent; repeated is 400 (parameter is repeated). Absent defaults to 0 (unix epoch) under a full history window, or the later of the history floor and the epoch under a finite one (so a sample before 1970 requires an explicit from). Unparseable is 400 on from (invalid window); explicit from older than a finite history window is 429 on history_window.",
+            "description": "Inclusive window start, with series only. Unix seconds, YYYY-MM-DD (UTC midnight), or RFC3339, read as a whole unix second (fraction dropped). Empty is absent; repeated is 400 (parameter is repeated). Absent defaults to 0 (unix epoch) under a full history window, or the later of the history floor and the epoch under a finite one (so a sample before 1970 requires an explicit `from`). Unparseable is 400 on `from` (invalid window); explicit `from` older than a finite history window is 429 on history_window.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -7900,7 +7900,7 @@
             }
           },
           {
-            "description": "Inclusive window end, with series only. Unix seconds, YYYY-MM-DD (UTC midnight), or RFC3339, read as a whole unix second (fraction dropped). Empty is absent (defaults to request time); repeated is 400 (parameter is repeated). Unparseable is 400 on to (invalid window); explicit from after explicit to is 400 on to (invalid window).",
+            "description": "Inclusive window end, with series only. Unix seconds, YYYY-MM-DD (UTC midnight), or RFC3339, read as a whole unix second (fraction dropped). Empty is absent (defaults to request time); repeated is 400 (parameter is repeated). Unparseable is 400 on `to` (invalid window); explicit `from` after explicit `to` is 400 on `to` (invalid window).",
             "name": "to",
             "in": "query",
             "schema": {
@@ -7944,7 +7944,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: series is required (when from, to, or limit is non-empty without series) or invalid (series is invalid); explicit from after explicit to (invalid window on to); non-empty include (include is not accepted); cursor, sort, order, offset, page, start, end, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated series, from, to, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then series, from/to and their order, limit, empty window, and finally scan_depth. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
+            "description": "invalid_argument: series is required (when `from`, `to`, or `limit` is non-empty without series) or invalid (series is invalid); explicit `from` after explicit `to` (invalid window on `to`); non-empty include (include is not accepted); cursor, sort, order, offset, page, start, end, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated series, from, to, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable `from`, `to`, `start`, or `end` (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused before this check order. Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then series, `from` after `to`, empty window, and finally scan_depth. Every 400 names the parameter to fix in `error.details.field`: the missing one when a parameter is required, the key itself when it is not accepted (`query` for an empty key), and the invalid or repeated parameter otherwise.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8148,7 +8148,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: invalid category, data_provider, owner, stream_id, relation pair (invalid value or missing partner key), or cursor (see parameter descriptions); non-empty include (include is not accepted); sort, order, offset, page, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor, category, data_provider, owner, stream_id, relation key, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused before this check order, because the credential gate parses them before the request reaches this handler. Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then category, data_provider, owner, stream_id, relation pairs (both kinds together, missing key, provider, id), cursor, and finally scan_depth. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
+            "description": "invalid_argument: invalid category, data_provider, owner, stream_id, relation pair (invalid value or missing partner key), or cursor (see parameter descriptions); non-empty include (include is not accepted); sort, order, offset, page, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated cursor, category, data_provider, owner, stream_id, relation key, or data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable `from`, `to`, `start`, or `end` (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused before this check order. Check order: unaccepted key or non-empty include before repeated key (first in byte order within each), then category, data_provider, owner, stream_id, relation pairs (both kinds together, missing key, provider, id), cursor, and finally scan_depth. Every 400 names the parameter to fix in `error.details.field`: the missing one when a parameter is required, the key itself when it is not accepted (`query` for an empty key), `child_provider` when a parent key is sent with a child key, and the invalid or repeated parameter otherwise.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8313,7 +8313,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: query is absent, invalid UTF-8/NUL, or exceeded the 5-second deadline (query took too long); limit is not a canonical positive integer (limit must be a positive integer); cursor is not a token this route minted for these filters (including a cursor from a key that sees the owner's hidden streams replayed under a key that does not, or the reverse); category is too long or invalid UTF-8/NUL; data_provider or owner is invalid; non-empty include (include is not accepted; empty include is treated as absent); query, category, data_provider, owner, cursor, or data_version is repeated (parameter is repeated); sort, order, offset, page, or any other unaccepted key is sent (parameter is not accepted, or on query when the key is empty); or from, to, start, or end does not parse (invalid window). Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
+            "description": "invalid_argument: query is absent, invalid UTF-8/NUL, or exceeded the 5-second deadline (query took too long); limit is not a canonical positive integer (limit must be a positive integer); cursor is not a token this route minted for these filters (including a cursor from a key that sees the owner's hidden streams replayed under a key that does not, or the reverse); category is too long or invalid UTF-8/NUL; data_provider or owner is invalid; non-empty include (include is not accepted; empty include is treated as absent); query, category, data_provider, owner, cursor, or data_version is repeated (parameter is repeated); sort, order, offset, page, or any other unaccepted key is sent (parameter is not accepted, or on query when the key is empty); or `from`, `to`, `start`, or `end` does not parse (invalid window). Every 400 names the parameter to fix in `error.details.field`: the missing one when a parameter is required, the key itself when it is not accepted (`query` for an empty key), and the invalid or repeated parameter otherwise.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8445,7 +8445,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: provider or id is invalid; include carries a token (include is not accepted); cursor, limit, sort, order, offset, page, or any other unaccepted key is sent (parameter is not accepted, or on query for an empty key); data_version is repeated (parameter is repeated); limit is not a canonical positive integer (limit must be a positive integer); or from, to, start, or end does not parse (invalid window). An unaccepted key or non-empty include is named before a repeated key, and within each check the key first in byte order is named. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
+            "description": "invalid_argument: provider or id is invalid; include carries a token (include is not accepted); cursor, limit, sort, order, offset, page, or any other unaccepted key is sent (parameter is not accepted, or on query for an empty key); data_version is repeated (parameter is repeated); limit is not a canonical positive integer (limit must be a positive integer); or `from`, `to`, `start`, or `end` does not parse (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused first. Then an unaccepted key or non-empty include is named before a repeated key, and within each check the key first in byte order is named. Every 400 names the parameter to fix in `error.details.field`: the missing one when a parameter is required, the key itself when it is not accepted (`query` for an empty key), and the invalid or repeated parameter otherwise.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8588,7 +8588,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: address is invalid; non-empty include (include is not accepted); cursor, limit, sort, order, offset, page, owner, wallet, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable from, to, start, or end (invalid window). An unaccepted key or non-empty include is named before a repeated key (first in byte order within each), and query keys are checked before address. Every 400 carries the offending parameter (the unaccepted key, or `start`, `end`, `from`, or `to`, or `query` for an empty key) in `error.details.field`.",
+            "description": "invalid_argument: address is invalid; non-empty include (include is not accepted); cursor, limit, sort, order, offset, page, owner, wallet, or any other unaccepted key (parameter is not accepted, or on query for an empty key); repeated data_version (parameter is repeated); non-canonical limit (limit must be a positive integer); or unparseable `from`, `to`, `start`, or `end` (invalid window). A malformed `limit`, or an unparseable `from`, `to`, `start`, or `end`, is refused first. Then an unaccepted key or non-empty include is named before a repeated key (first in byte order within each), and query keys are checked before address. Every 400 names the parameter to fix in `error.details.field`: the missing one when a parameter is required, the key itself when it is not accepted (`query` for an empty key), and the invalid or repeated parameter otherwise.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9481,7 +9481,7 @@
             }
           },
           "429": {
-            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, ask for less on any other limit, or use a key with higher limits",
+            "description": "resource_exhausted: error.details.lever names the limit; retry later on rate or concurrency, on history_window use a key with a full history window, ask for less on any other limit, or use a key with higher limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -9545,7 +9545,7 @@
             }
           },
           {
-            "description": "Range start: unix seconds, YYYY-MM-DD (UTC date), or RFC3339. Explicit from older than a finite history floor is 429 resource_exhausted on history_window before calling the node.",
+            "description": "Range start: unix seconds, YYYY-MM-DD (UTC date), or RFC3339. Explicit `from` older than a finite history floor is 429 resource_exhausted on history_window before calling the node.",
             "name": "from",
             "in": "query",
             "schema": {
@@ -9885,7 +9885,7 @@
             }
           },
           "400": {
-            "description": "invalid_argument: error.details.field names the field to fix: node rejection for a fault in the transaction itself (on body: invalid signature, unknown signature type, sender rejected by signature type, invalid nonce, chain id, amount, balance, or fee, undecodable arguments, transaction over node size limit, missing fee, unknown payload type, or payload refused by node)",
+            "description": "invalid_argument: error.details.field names the field to fix: a check before any node call (see body), or a node rejection for a fault in the transaction itself (on body: invalid signature, unknown signature type, sender rejected by signature type, invalid nonce, chain id, amount, balance, or fee, undecodable arguments, transaction over node size limit, missing fee, unknown payload type, or payload refused by node)",
             "content": {
               "application/json": {
                 "schema": {
@@ -9945,7 +9945,7 @@
             }
           },
           "503": {
-            "description": "unavailable: the write is not available: broadcast timeout, network in migration or halted, node catching up, node unreachable, node did not answer within 25 seconds, or any other transient node condition. A transaction answered with 503 may still have been accepted (the response was lost, not necessarily the transaction), so fetch the receipt by its hash before rebuilding it; resending the same envelope also returns 200 with that hash once the node holds it.",
+            "description": "unavailable: the write is not available: broadcast timeout, network in migration or halted, node catching up, node unreachable, node did not answer within 25 seconds, or any other transient node condition. The transaction may still have been accepted, so send the same envelope again before you prepare a new one: it can succeed on retry, and it returns 200 with tx_hash when the node already holds it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10085,7 +10085,7 @@
               }
             }
           },
-          "description": "Intent JSON object: namespace, action, sender, and typed args. namespace and action are 1 to 64 bytes of printable ASCII with no spaces (anything else is 400 invalid_argument on that field). sender is the public account identifier (20-byte Ethereum address or 33-byte compressed secp256k1 key), used only to read the account nonce (not the envelope's sender). A numeric or decimal argument must declare numeric(p,s) (a bare numeric or decimal is 400 invalid_argument on args).",
+          "description": "Intent JSON object: namespace, action, sender, and typed args. namespace and action are 1 to 64 bytes of printable ASCII with no spaces (anything else is 400 invalid_argument on that field). sender is the public account identifier (20-byte Ethereum address or 33-byte compressed secp256k1 key), used only to read the account nonce (not the envelope's sender). A numeric or decimal argument must declare numeric(p,s) (a bare numeric or decimal is 400 invalid_argument on args). An invalid sender is 400 on sender. Any other invalid argument, or more than 64 arguments, is 400 on args. A body that is not one intent object, has an unknown key, has the wrong JSON type in any field except an argument's value (such as a number for sender), or is larger than 256 KiB is 400 on body.",
           "required": true
         },
         "responses": {
