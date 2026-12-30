@@ -179,7 +179,28 @@ Check `chain_id` in `genesis.json` before you start a node. A node set up agains
 
 Two extensions run inside `kwild`. Both affect only your node, not the network. Set them in `config.toml` and restart `kwild`. With Docker Compose, run `docker compose restart tn-node`, because `docker compose up -d` does not restart a running node when only `config.toml` changed. All values are strings.
 
-**`tn_cache`** stores the results of expensive stream queries on your node. It is off by default. Keep it off for now, because the next release changes how it works. If you turned it on, remove the whole `[extensions.tn_cache]` section and restart `kwild`.
+**`tn_cache`** stores the results of expensive stream queries on your node, so that deep composed streams are faster to read. It is off by default. Use it on v2.6.10 or later, and keep it off on older releases.
+
+```toml
+[extensions.tn_cache]
+enabled = "true"
+resolution_schedule = "0 0 * * *"   # when to look for new streams that match a wildcard
+max_block_age = "1h"                # pause refreshes while the node is behind by more than this
+streams_inline = '''
+[
+  {
+    "data_provider": "0x4710a8d8f0d845da110086812a32de6d90d7ff5c",
+    "stream_id": "stai0000000000000000000000000000",
+    "cron_schedule": "0 * * * *",
+    "include_children": true
+  }
+]
+'''
+```
+
+Each entry names a stream and a five-field cron schedule for how often to refresh it. Name at least one, or queries that ask for the cache fail. Use `streams_inline` or `streams_csv_file`, never both. A CSV file has the columns `data_provider`, `stream_id`, `cron_schedule`, and optionally `from`, `include_children` and `base_time`. Its path is relative to the node directory. A `stream_id` of `*` caches every composed stream of that provider. Write addresses in lowercase.
+
+A query uses the cache only when it sets `use_cache` to `true`, and its answer is then as old as the last refresh. A query that sets `frozen_at` is always computed, and so is an index query with a `base_time` you did not configure. To turn the cache off, remove the whole section and restart `kwild`.
 
 **`tn_vacuum`** reclaims disk space with `pg_repack` on a block interval. It runs as the `tn_repack` role the roles script creates.
 
