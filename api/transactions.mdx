@@ -20,7 +20,9 @@ If you build the transaction yourself with an SDK, call `GET /{network}/v1/tx/pa
 
 ## Prepare a transfer
 
-The body of `prepare` is one JSON object. Each argument has a `type` and a `value`. This call prepares a transfer of 0.1 TT2, the test USDC token, on testnet. Amounts are in base units, written as text. Put your own wallet in `sender`:
+The body of `prepare` is one JSON object. Each argument has a `type` and a `value`. This call prepares a transfer of 0.1 TT2, the test USDC token, on testnet. Amounts are in base units, written as text. Replace both addresses before you run it: `sender` is your own wallet, and the first argument is the wallet that receives the tokens.
+
+Your key must allow testnet and the `tx` namespace. If the key is tied to a website, send its `Origin` header too, as in [Send your key](/api/authentication#send-your-key).
 
 ```bash
 curl -s "https://api.trufscan.io/testnet/v1/tx/prepare" \
