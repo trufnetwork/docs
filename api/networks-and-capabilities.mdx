@@ -101,7 +101,7 @@ Each program prints one line per network:
 
 ```text
 mainnet agents, bridge, chain, health, markets, streams
-testnet agents, bridge, chain, health, markets, streams
+testnet agents, bridge, chain, health, markets, streams, tx
 ```
 
 The full response for mainnet is:
@@ -120,7 +120,7 @@ The full response for mainnet is:
 }
 ```
 
-`namespaces` is sorted. A namespace that is not in the list is not offered. `metadata` and `tx` are not in the list yet, so their routes are not live. See the [overview](/api/overview#namespaces) for the full set.
+`namespaces` is sorted. A namespace that is not in the list is not offered. `metadata` is not in either list yet, and `tx` is only in the testnet list. See the [overview](/api/overview#namespaces) for the full set.
 
 ## What your key adds
 

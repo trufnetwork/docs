@@ -216,7 +216,7 @@ The response:
 
 `credential` is the key to send as the bearer token. `expires_at` is when it stops working, in Unix seconds. At the time of writing the public preset lasts one hour, so call the route again before `expires_at`. The response is never cached.
 
-The public preset allows reads of public data on mainnet only. Its claims limit request rate per IP address, page size, scan depth and how far back you can read (about 90 days of history at the time of writing), and it allows one wallet per request. Decode your key to see the current values. The `metadata` and `tx` namespaces appear in the key's `namespaces` claim, but the API does not offer them yet, so their routes return `409` with the code `namespace_unavailable`. See [Networks and capabilities](/api/networks-and-capabilities).
+The public preset allows reads of public data on the network you mint the key on. Where that network offers `tx`, the key can also prepare and broadcast transactions that you sign. Its claims limit request rate per IP address, page size, scan depth and how far back you can read (about 90 days of history at the time of writing), and it allows one wallet per request. Decode your key to see the current values. The `metadata` and `tx` namespaces appear in the key's `namespaces` claim, but no network offers `metadata` yet and only testnet offers `tx`. Elsewhere their routes return `409` with the code `namespace_unavailable`. See [Networks and capabilities](/api/networks-and-capabilities).
 
 ### Wallet-bound mint
 
