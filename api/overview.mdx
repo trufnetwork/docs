@@ -21,7 +21,7 @@ https://api.trufscan.io/{network}/v1/
 
 ## Namespaces
 
-Routes are grouped into namespaces. A network offers some of them, and `GET /{network}/v1/capabilities` lists the ones that are live. The [reference](/api-reference/health/network-status) marks each endpoint as Live or Coming soon.
+Routes are grouped into namespaces. A network offers some of them, and `GET /{network}/v1/capabilities` lists the ones that are live. The [reference](/api-reference/health/network-status) marks each endpoint as Live or Coming soon on mainnet.
 
 | Namespace | What it covers | Key needed | Status | Guide |
 |-----------|----------------|------------|--------|-------|
@@ -34,9 +34,9 @@ Routes are grouped into namespaces. A network offers some of them, and `GET /{ne
 | `bridge` | Transfers, balances and withdrawal proofs | Yes | Live | [Reference](/api-reference/bridge/wallet-balance-on-a-bridge) |
 | `credentials` | Mint a key, price and redeem a paid key, and publish verification keys | No | Live, except paid keys | [Authentication](/api/authentication#get-a-key) |
 | `metadata` | Stream listing, search, categories and signed edits | Yes | Coming soon | None yet |
-| `tx` | Prepare, broadcast and track transactions | Yes | Coming soon | [Transactions](/api/transactions) |
+| `tx` | Prepare, broadcast and track transactions | Yes | Live on testnet | [Transactions](/api/transactions) |
 
-A route in a namespace that is not live returns `409` with the code `namespace_unavailable`, even if you send no key.
+A route in a namespace the network does not offer returns `409` with the code `namespace_unavailable`, even if you send no key.
 
 ## Set up your machine
 
