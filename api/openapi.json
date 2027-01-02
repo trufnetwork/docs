@@ -8950,6 +8950,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "unavailable: too many large answers are being sent; send the request again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/api.V1ErrorResponse"
+                }
+              }
+            }
           }
         },
         "tags": [
