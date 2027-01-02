@@ -18,7 +18,7 @@ Market routes answer from one of two places, and `meta_data.parts.self.source` t
 
 | Route | Kind | Returns |
 |-------|------|---------|
-| [List markets](/api-reference/markets/list-markets) | Indexed | Markets, newest first, with filters |
+| [List markets](/api-reference/markets/list-markets) | Indexed | Markets, newest first, with filters or by id |
 | [List a stream's markets by settle time](/api-reference/markets/list-a-streams-markets-by-settle-time) | Indexed | The rounds of one stream |
 | [Discover open market series](/api-reference/markets/discover-open-market-series) | Indexed | One entry per open series, by next settlement |
 | [Get a market](/api-reference/markets/get-a-market) | Indexed | One market |
@@ -176,6 +176,23 @@ for await (const page of client.markets.markets({
 </CodeGroup>
 
 To read the whole list, follow the cursor. See [Pagination](/api/responses-and-errors#pagination).
+
+## Read several markets by id
+
+When you know the `query_id` of each market, send them as `query_ids` to read them in one request:
+
+```bash
+MARKET_IDS=123,124,125 # query_ids from the market list
+
+curl -s "https://api.trufscan.io/mainnet/v1/markets?query_ids=$MARKET_IDS" \
+  -H "Authorization: Bearer $TRUFSCAN_API_KEY"
+```
+
+- Send 1 to 128 ids, separated by commas. An empty list, an invalid id or a repeated id is `400`.
+- An id that no market has is left out of the answer. You still get the others.
+- Markets come back newest first, not in the order you sent. If you name more markets than your page size, `meta_data.cursor` leads to the rest. Send the same `query_ids` with it.
+- `include` and the other filters work here too.
+- The request counts once against your rate limit, however many ids it names.
 
 ## Find trending streams
 
