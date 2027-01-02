@@ -17,6 +17,24 @@ The docs are relaunched with a new structure. The highlights:
 
 </Update>
 
+<Update label="December 31, 2026" description="JavaScript SDK v0.7.24">
+
+[Release notes](https://github.com/trufnetwork/sdk-js/releases/tag/v0.7.24). `listAttestations` now fails with an error if you sort by `signed_height`. The node never sorted by it, so leave it out and you get the same result as before. Sorting by `created_height` works as before.
+
+</Update>
+
+<Update label="December 31, 2026" description="Go SDK v0.7.12">
+
+[Release notes](https://github.com/trufnetwork/sdk-go/releases/tag/v0.7.12). `ListAttestations` now fails with an error if you sort by `signed_height`. The node never sorted by it, so leave it out and you get the same result as before. Sorting by `created_height` works as before.
+
+</Update>
+
+<Update label="December 31, 2026" description="Python SDK v0.7.16">
+
+[Release notes](https://github.com/trufnetwork/sdk-py/releases/tag/v0.7.16). `list_attestations` now fails with an error if you sort by `signed_height`. The node never sorted by it, so leave it out and you get the same result as before. Sorting by `created_height` works as before.
+
+</Update>
+
 <Update label="December 29, 2026" description="Node v2.6.10">
 
 [Release notes](https://github.com/trufnetwork/node/releases/tag/v2.6.10). An optional upgrade, recommended soon for every node. A node checks what it receives from other nodes more strictly, fetches a missed block right away, and answers incomplete requests with a clear error. The `tn_cache` extension works again for read calls. See [optional extensions](/node-operator-guide#optional-extensions).
